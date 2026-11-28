@@ -205,7 +205,7 @@ pptx 导入降级必须列清单（哪页哪些效果没还原）；放映快捷
 | 讲者窗口重开 | 关闭讲者窗口后，确认已关闭；点 HUD「讲者窗口」重新创建，页码恢复为 `2 / 3`、备注同步；4 PASS / 0 FAIL |
 | PowerPoint | 安装版最终导出的 `M15-export.pptx` 由 Microsoft PowerPoint 只读打开成功，4 页；表格表头/正文与文字色正常，形状未透明；导出 3 张 PNG 预览 |
 | MCP | `scripts/mcp-test.mjs` **11 PASS / 0 FAIL**（release 与安装版各跑一遍） |
-| 截图 | `review-1.0/001-welcome.png` … `012-many-slides.png`，覆盖欢迎页、编辑器、两套主题、900 宽、放映、讲者窗口、导入降级、15 页缩略图 |
+| 截图 | `review-1.0/012-many-slides.png`（15 页缩略图侧栏）；其余历史验收截图已在上一轮验收后清理 |
 | 性能烟测 | `scripts/perf-1.0.mjs` **9 PASS / 0 FAIL**；30 页拖动 p95 6.2ms、最大 12.1ms、长任务 0；自动保存不弹阻塞遮罩 |
 
 ### 11.4 1.0 性能修复
