@@ -35,7 +35,7 @@ export const exportPdf = (html: string, path: string): Promise<SaveResult> =>
 
 export const openPresenter = (): Promise<void> => invoke<void>("open_presenter");
 
-export const closePresenter = (): Promise<void> => invoke<void>("close_presenter");
+export const closePresenter = (label: string): Promise<void> => invoke<void>("close_presenter", { label });
 
 export const pickPptx = async (): Promise<string | null> => {
   const result = await open({ multiple: false, directory: false, filters: [{ name: "演示文稿", extensions: ["pptx"] }] });

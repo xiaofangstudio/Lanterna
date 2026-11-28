@@ -91,12 +91,12 @@ npx tauri build
 
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |
-| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,661,312 B | `080F56B3C04B0DC24FA60592E461D53CC02F1D9A21A739A2355CAD1506151947` |
-| `Lanterna_1.0.0_x64-setup.exe` | 1,452,263 B | `CCBEC0440FFE091BB9D601E1AC94D65BB62190871178C0C50ADE901141E25B4F` |
-| `Lanterna-1.0.0-portable-win64.zip` | 1,732,494 B | `FE0F0C1823FC5D37F3DE3A419C300341F9042485947A50B83411B13B3C1CF676` |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,677,696 B | `C94EE9E97C9C6EECAE682920AB1C28ADA88AF55B7DA5D4029E539B65E555DE9E` |
+| `Lanterna_1.0.0_x64-setup.exe` | 1,452,876 B | `9C466712A62844FE5658FA0370D486F7713F054CC67DE7F101ADCB5D781AFA60` |
+| `Lanterna-1.0.0-portable-win64.zip` | 1,731,955 B | `C7935ADFCF179E9C5AB8EF888675C73BFDFF3B3A24479429E086B5A14D003DA3` |
 
-- Rust release 编译 3m 16s。
-- NSIS 安装包 1.38 MiB。
+- 全新 release 编译 3m 16s；本轮讲者窗口修复后的增量 release 约 1m。
+- NSIS 安装包 1.39 MiB。
 - 构建日志：`review-1.0/build-release.log`。
 
 ## 五 安装烟测
@@ -109,9 +109,9 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
 1.0 实际结果：
 
 - 退出码 0。
-- 安装内容 `lanterna.exe` 3,661,312 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- 安装内容 `lanterna.exe` 3,677,696 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
 - FileVersion / ProductVersion `1.0.0`，ProductName `Lanterna`，Company `fangstudio`。
-- 安装版 exe SHA-256 `DF2AC039...945AC`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 exe SHA-256 `2E98B3448D0725B01A8F55F0979BB8186B5450D966E991F96A972D1137374B92`（NSIS 写 bundle 信息后与发布件不同，属正常）。
 - 安装版 E2E 47 PASS / 0 FAIL；安装版 MCP 11 PASS / 0 FAIL。
 - 卸载 `uninstall.exe /S` 退出码 0；安装目录删除；HKCU Uninstall 残留 0。
 - 记录：`review-1.0/install-smoke.txt`、`installed-e2e-1.0.txt`、`installed-mcp.txt`。
@@ -121,8 +121,7 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
 ```powershell
 $stage='review-1.0\portable-lanterna'
 New-Item -ItemType Directory -Force $stage | Out-Null
-Copy-Item Lanterna.exe,LICENSE,release-notes-lanterna-1.0.0.md $stage
-'080F56B3...1947  Lanterna.exe' | Set-Content -Encoding ASCII "$stage\release-lanterna-1.0.0.sha256"
+Copy-Item Lanterna.exe,LICENSE $stage
 Compress-Archive -Path "$stage\*" -DestinationPath Lanterna-1.0.0-portable-win64.zip -CompressionLevel Optimal
 ```
 
@@ -148,13 +147,13 @@ node scripts/mcp-test.mjs
 ```powershell
 $ppt=New-Object -ComObject PowerPoint.Application
 $ppt.Visible=1
-$pres=$ppt.Presentations.Open('review-1.0\M15-powerpoint.pptx',$true,$false,$false)
+$pres=$ppt.Presentations.Open('review-1.0\M15-export.pptx',$true,$false,$false)
 "slides=$($pres.Slides.Count)"
-$pres.Export('review-1.0\ppt-check','PNG',1600,900)
+for($i=1;$i -le 3;$i++){ $pres.Slides.Item($i).Export("review-1.0\ppt-check\幻灯片$i.PNG","PNG",1280,720) }
 $pres.Close(); $ppt.Quit()
 ```
 
-- 1.0 实测：3 页，表格表头/正文、圆角形状、主题背景均正常。
+- 1.0 实测：4 页，表格表头/正文、圆角形状、主题背景均正常。
 - 预览：`review-1.0/ppt-check/幻灯片1.PNG` ~ `幻灯片3.PNG`。
 - 记录：`review-1.0/powerpoint-check.txt`。
 
@@ -168,7 +167,8 @@ $pres.Close(); $ppt.Quit()
 | E2E 安装版 | 47 PASS / 0 FAIL |
 | MCP dev | 11 PASS / 0 FAIL |
 | MCP 安装版 | 11 PASS / 0 FAIL |
-| PowerPoint | 3 页，打开与导出正常 |
+| 讲者窗口关闭后重开 | 4 PASS / 0 FAIL，页码与备注恢复 |
+| PowerPoint | 4 页，打开与导出正常 |
 | 控制台错误 | 0 |
 
 截图文件：
@@ -188,7 +188,10 @@ $pres.Close(); $ppt.Quit()
 ## 十 已知构建 / 运行注意
 
 - Rust 命令不能写回 `#[tauri::command] pub fn`：Tauri 宏会生成同名重导出，`E0255`。当前命令全部是私有 `fn`。
-- Rust 端 `WebviewWindowBuilder` 建第二个 WebView 在 dev 下会得到 `about:blank`；讲者窗口必须由前端 `new WebviewWindow("presenter", { url: "presenter.html" })` 创建，路径用相对地址，能力文件 `windows` 必须同时含 `main` 与 `presenter`。
+- Rust 端 `WebviewWindowBuilder` 建第二个 WebView 在 dev 下会得到 `about:blank`；讲者窗口必须由前端 `new WebviewWindow` 创建，路径用相对地址。
+- 讲者窗口不要复用固定标签：用户关掉后 `getByLabel` 可能仍返回失效句柄，`show()` 会静默成功但窗口不出现。当前用 `presenter-1`、`presenter-2` 递增标签，能力文件 `windows` 必须含 `main`、`presenter` 与 `presenter-*`。
+- 讲者窗口关闭走 Rust `close_presenter(label)`，不要在前端对子窗口调 `window.close()`；前端关闭可能把整个进程带走，Rust 按标签关闭只关子窗口。
+- `presenter_state` 必须带目标 `label` 做 `emit_to`；动态窗口收不到固定 `"presenter"` 的事件。
 - `ppt/lanterna.xml` 的 Content-Type 是 `application/vnd.fangstudio.lanterna+json`；PowerPoint 忽略未知部件，Lanterna 靠它无损恢复。
 - pptx 形状填充透明度必须写 `0`；写 `100` 会让形状在 PowerPoint 中全透明。
 - 表格正文填充用 `panel` 令牌；未注册令牌会落成 `000000`，PowerPoint 里变黑。

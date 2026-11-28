@@ -5,7 +5,7 @@ import { themeOf } from "../lib/model";
 import { drawSlide, nextAnimated } from "../lib/render";
 import type { PresenterPayload } from "../lib/presenter";
 
-type Props = { deck: Deck; start: number; onClose: () => void; onShowPresenter: () => void };
+type Props = { deck: Deck; start: number; presenterLabel: string | null; onClose: () => void; onShowPresenter: () => void };
 
 function visibleElements(slide: Slide, step: number) {
   let animated = 0;
@@ -20,7 +20,7 @@ function animatedCount(slide: Slide): number {
   return slide.elements.filter((element) => element.animation).length;
 }
 
-export function Present({ deck, start, onClose, onShowPresenter }: Props) {
+export function Present({ deck, start, presenterLabel, onClose, onShowPresenter }: Props) {
   const [index, setIndex] = useState(start);
   const [step, setStep] = useState(animatedCount(deck.slides[start]) ? 0 : 0);
   const [phase, setPhase] = useState<"run" | "black" | "white">("run");
@@ -144,6 +144,7 @@ export function Present({ deck, start, onClose, onShowPresenter }: Props) {
   const totalStep = animatedCount(slide);
 
   useEffect(() => {
+    if (!presenterLabel) return;
     let alive = true;
     let ticks = 0;
     const send = () => {
@@ -156,7 +157,7 @@ export function Present({ deck, start, onClose, onShowPresenter }: Props) {
         elapsed: Math.floor((Date.now() - started.current) / 1000),
         phase,
       };
-      void invoke("presenter_state", { payload }).catch((error) => {
+      void invoke("presenter_state", { label: presenterLabel, payload }).catch((error) => {
         (window as unknown as { __presenterError?: string }).__presenterError = String(error);
       });
     };
@@ -167,7 +168,7 @@ export function Present({ deck, start, onClose, onShowPresenter }: Props) {
       send();
     }, 1000);
     return () => { alive = false; window.clearInterval(timer); };
-  }, [deck, index, step, phase, slide]);
+  }, [deck, index, step, phase, slide, presenterLabel]);
 
   return (
     <div className={`present-stage phase-${phase}`} data-step={step} data-steps={totalStep} onClick={advance}>

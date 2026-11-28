@@ -1,29 +1,30 @@
 Lanterna 1.0.0 安装 / 卸载烟测
 日期：2026-11-28
-安装包：Lanterna_1.0.0_x64-setup.exe（1,452,263 B，SHA-256 CCBEC0440FFE091BB9D601E1AC94D65BB62190871178C0C50ADE901141E25B4F）
+安装包：Lanterna_1.0.0_x64-setup.exe（1,452,876 B，SHA-256 9C466712A62844FE5658FA0370D486F7713F054CC67DE7F101ADCB5D781AFA60）
 
 静默安装
 - 命令：Lanterna_1.0.0_x64-setup.exe /S /D=D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke
 - 退出码：0
-- 安装内容：lanterna.exe 3,661,312 B、uninstall.exe 79,454 B、LICENSE 1,090 B
+- 安装内容：lanterna.exe 3,677,696 B、uninstall.exe 79,454 B、LICENSE 1,090 B
 - FileVersion / ProductVersion：1.0.0 / 1.0.0
 - ProductName：Lanterna；Company：fangstudio
-- 安装版 exe SHA-256：DF2AC039BAA011B9BF19758946E57E71E845DA5935230031EA651569B07945AC（NSIS 写入 bundle 信息后与发布件不同）
+- 安装版 exe SHA-256：2E98B3448D0725B01A8F55F0979BB8186B5450D966E991F96A972D1137374B92（NSIS 写入 bundle 信息后与发布件不同）
 
 安装版启动与 1.0 E2E
 - 从安装目录启动 lanterna.exe，CDP 9474、隔离 WebView2 用户目录正常。
 - `scripts/e2e-1.0.mjs`（LANTERNA_RELEASE=1）47 PASS / 0 FAIL：欢迎页 6 模板、画布拖动/缩放、8px 吸附、保存重开主题/备注/切换/动画、动画步进 0→2、PPTX/PDF/HTML/PNG 四种导出、900 宽无横向溢出、独立讲者窗口、第三方 PPTX 降级导入、控制台 0 错误。
 - 记录：`review-1.0/installed-e2e-1.0.txt`，截图在 `review-1.0/`（001–010，由安装版生成）。
+- 讲者窗口专项：关闭后确认窗口消失；点 HUD「讲者窗口」重开，页码恢复 `2 / 3`、备注同步；4 PASS / 0 FAIL（release 最终件）。
 
 安装版 MCP
 - `scripts/mcp-test.mjs`（LANTERNA_EXE=安装版）：11 PASS / 0 FAIL。
-- initialize 1.0.0；4 个工具齐全；原生 pptx 识别 native=true、3 页、备注 1；validate issues=[]；deck_json 主题 ember；普通 pptx native=false、2 页。
+- initialize 1.0.0；4 个工具齐全；原生 pptx 识别 native=true、4 页、备注 1；validate issues=[]；deck_json 主题 ember；普通 pptx native=false、2 页。
 - 记录：`review-1.0/installed-mcp.txt`
 
 便携版
-- ZIP：Lanterna-1.0.0-portable-win64.zip（1,732,494 B，SHA-256 FE0F0C1823FC5D37F3DE3A419C300341F9042485947A50B83411B13B3C1CF676）
-- 解压内容：Lanterna.exe 3,661,312 B、LICENSE 1,090 B、release-lanterna-1.0.0.sha256 78 B、release-notes-lanterna-1.0.0.md 2,922 B
-- 解压后 Lanterna.exe SHA-256 与发布件一致：080F56B3C04B0DC24FA60592E461D53CC02F1D9A21A739A2355CAD1506151947
+- ZIP：Lanterna-1.0.0-portable-win64.zip（1,731,955 B，SHA-256 C7935ADFCF179E9C5AB8EF888675C73BFDFF3B3A24479429E086B5A14D003DA3）
+- 解压内容：Lanterna.exe 3,677,696 B、LICENSE 1,090 B
+- 解压后 Lanterna.exe SHA-256 与发布件一致：C94EE9E97C9C6EECAE682920AB1C28ADA88AF55B7DA5D4029E539B65E555DE9E
 
 卸载
 - 命令：uninstall.exe /S

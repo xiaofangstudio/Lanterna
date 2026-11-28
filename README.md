@@ -201,9 +201,10 @@ pptx 导入降级必须列清单（哪页哪些效果没还原）；放映快捷
 | --- | --- |
 | 前端构建 | `npm run build` PASS，59 modules |
 | Rust | `cargo check` / dev 编译 PASS |
-| 端到端 | `scripts/e2e-1.0.mjs` **47 PASS / 0 FAIL**，含保存重开、拖动缩放、动画步进、四种导出、900 宽布局、讲者窗口、第三方导入 |
-| PowerPoint | `M15-powerpoint.pptx` 由 Microsoft PowerPoint 打开成功，3 页；表格与形状正常渲染 |
-| MCP | `scripts/mcp-test.mjs` **11 PASS / 0 FAIL** |
+| 端到端 | `scripts/e2e-1.0.mjs` **47 PASS / 0 FAIL**（release 与安装版各跑一遍），含保存重开、拖动缩放、动画步进、四种导出、900 宽布局、讲者窗口、第三方导入 |
+| 讲者窗口重开 | 关闭讲者窗口后，确认已关闭；点 HUD「讲者窗口」重新创建，页码恢复为 `2 / 3`、备注同步；4 PASS / 0 FAIL |
+| PowerPoint | 安装版最终导出的 `M15-export.pptx` 由 Microsoft PowerPoint 只读打开成功，4 页；表格表头/正文与文字色正常，形状未透明；导出 3 张 PNG 预览 |
+| MCP | `scripts/mcp-test.mjs` **11 PASS / 0 FAIL**（release 与安装版各跑一遍） |
 | 截图 | `review-1.0/001-welcome.png` … `010-import-standard.png`，覆盖欢迎页、编辑器、两套主题、900 宽、放映、讲者窗口、导入降级 |
 
 详细构建、安装与复验步骤见 `BUILD.md`。

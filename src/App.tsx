@@ -98,6 +98,9 @@ export default function App() {
   const [toast, setToast] = useState<Toast>(null);
   const [menu, setMenu] = useState<string | null>(null);
   const [present, setPresent] = useState<{ start: number } | null>(null);
+  const [presenterLabel, setPresenterLabel] = useState<string | null>(null);
+  const presenterWindowRef = useRef<WebviewWindow | null>(null);
+  const presenterSeq = useRef(0);
   const [zoom, setZoom] = useState(0.6);
   const [historyTick, setHistoryTick] = useState(0);
   const past = useRef<Deck[]>([]);
@@ -490,13 +493,20 @@ export default function App() {
 
   const openPresenterView = async () => {
     try {
-      const existing = await WebviewWindow.getByLabel("presenter");
-      if (existing) {
-        await existing.show().catch(() => undefined);
-        await existing.setFocus().catch(() => undefined);
-        return;
+      const current = presenterWindowRef.current;
+      if (current) {
+        const visible = await current.isVisible().catch(() => false);
+        if (visible) {
+          await current.show().catch(() => undefined);
+          await current.setFocus().catch(() => undefined);
+          return;
+        }
+        presenterWindowRef.current = null;
+        setPresenterLabel(null);
       }
-      const window = new WebviewWindow("presenter", {
+      presenterSeq.current += 1;
+      const label = `presenter-${presenterSeq.current}`;
+      const window = new WebviewWindow(label, {
         url: "presenter.html",
         title: "Lanterna · 讲者视图",
         width: 940,
@@ -505,7 +515,19 @@ export default function App() {
         minHeight: 560,
         center: true,
       });
-      window.once("tauri://error", (event) => notify(`讲者视图打开失败：${String(event.payload)}`, "warn"));
+      presenterWindowRef.current = window;
+      setPresenterLabel(label);
+      window.once("tauri://error", (event) => {
+        presenterWindowRef.current = null;
+        setPresenterLabel(null);
+        notify(`讲者视图打开失败：${String(event.payload)}`, "warn");
+      });
+      window.once("tauri://destroyed", () => {
+        if (presenterWindowRef.current === window) {
+          presenterWindowRef.current = null;
+          setPresenterLabel(null);
+        }
+      });
     } catch (error) {
       notify(`讲者视图打开失败：${String(error)}`, "warn");
     }
@@ -519,7 +541,11 @@ export default function App() {
 
   const endPresent = () => {
     setPresent(null);
-    void closePresenter().catch(() => undefined);
+    const window = presenterWindowRef.current;
+    const label = window?.label;
+    presenterWindowRef.current = null;
+    setPresenterLabel(null);
+    if (label) void closePresenter(label).catch(() => undefined);
     document.exitFullscreen?.().catch(() => undefined);
   };
 
@@ -554,7 +580,12 @@ export default function App() {
       applyLayout,
       present: (at = 0) => startPresent(at),
       exitPresent: endPresent,
-      closePresenter: () => closePresenter(),
+      closePresenter: () => {
+        const label = presenterWindowRef.current?.label;
+        presenterWindowRef.current = null;
+        setPresenterLabel(null);
+        return label ? closePresenter(label) : Promise.resolve();
+      },
       exportPptx: (file: string) => deckToPptx(deckRef.current).then((bytes) => writeBytes(file, bytes)),
       exportPdf: (file: string, notes = false) => exportPdf(buildPdfHtml(deckRef.current, notes), file),
       exportHtml: (file: string) => writeText(file, buildPlaybackHtml(deckRef.current)),
@@ -575,7 +606,7 @@ export default function App() {
   }, [screen, path, dirty, index, selectedId, present, deck, historyTick]);
 
   if (present && deck.slides[present.start]) {
-    return <Present deck={deck} start={present.start} onClose={endPresent} onShowPresenter={openPresenterView} />;
+    return <Present deck={deck} start={present.start} presenterLabel={presenterLabel} onClose={endPresent} onShowPresenter={openPresenterView} />;
   }
 
   if (screen === "welcome") {

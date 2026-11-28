@@ -90,15 +90,15 @@ fn open_presenter(app: tauri::AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn presenter_state(app: tauri::AppHandle, payload: serde_json::Value) {
+fn presenter_state(app: tauri::AppHandle, label: String, payload: serde_json::Value) {
     use tauri::Emitter;
-    let _ = app.emit_to("presenter", "lanterna:presenter", payload);
+    let _ = app.emit_to(&label, "lanterna:presenter", payload);
 }
 
 #[tauri::command]
-fn close_presenter(app: tauri::AppHandle) {
+fn close_presenter(app: tauri::AppHandle, label: String) {
     use tauri::Manager;
-    if let Some(window) = app.get_webview_window("presenter") {
+    if let Some(window) = app.get_webview_window(&label) {
         let _ = window.close();
     }
 }
