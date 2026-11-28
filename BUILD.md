@@ -180,24 +180,16 @@ $env:LANTERNA_PERF_PAGES='30'
 node scripts/perf-1.0.mjs
 ```
 
-- 结果：9 PASS / 0 FAIL，记录 `review-1.0/perf-1.0.txt`。
-- 30 页 deck 连续拖动：p95 帧间隔 6.2ms、最大 12.1ms、长任务 0。
+- 结果：11 PASS / 0 FAIL，记录 `review-1.0/perf-1.0.txt`。
+- 30 页 deck 连续拖动：p95 帧间隔 6.2ms、最大 24.4ms、长任务 0。
+- 100 页 deck 打开并完成缩略图渲染：164ms（红线 1s）。
 - 缩略图 `480×270`，只重绘内容变化的页。
 - 停止编辑 4 秒后自动保存，9 秒观察窗口内没有 `.busy-overlay`，没有保存 toast，`dirty=false`。
 
 截图文件：
 
-- `001-welcome.png` 欢迎页（1360×860）
-- `002-deck.png` 新建演示
-- `003-selected-text.png` 选中文字 + 属性栏
-- `004-theme-midnight.png` 午夜主题
-- `005-theme-sunrise.png` 日出主题
-- `006-final-editor.png` 1.0 标题页
-- `007-editor-900.png` 900×700
-- `008-present.png` 全屏放映
-- `009-presenter.png` 独立讲者窗口
-- `010-import-standard.png` 第三方 pptx 降级导入
-- `011-html-playback.png` HTML 放映包（临时验收图）
+- `012-many-slides.png` 15 页缩略图侧栏（1360×860）
+- 其余历史验收截图已按约定在上一轮汇报后清理
 
 ## 十 已知构建 / 运行注意
 
