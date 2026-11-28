@@ -1,0 +1,18 @@
+Lanterna 1.0 · 100 页 pptx 导出与 PowerPoint 侧检查
+日期：2026-11-28
+文件：review-1.0\perf-100.pptx（Lanterna 导出，100 页，280,805 B）
+
+Lanterna 导出
+- 100 页新建后保存：309ms（另一次 445ms）
+- 包内 slide XML 100 个，单页最大 6,443 B
+- 原生恢复部件 ppt/lanterna.xml 85,450 B，只有 1 个 media 占位
+- 结论：文件体积与单页 XML 都很小，不存在每页塞大图或重复样式导致的膨胀
+
+Microsoft PowerPoint（COM，已有 PowerPoint 进程热启动）
+- 无窗口打开：212ms，识别 100 页
+- 可见窗口打开：780ms
+- 首次切到第 2 页：1,322ms（PowerPoint 首次渲染整本缩略结构）
+- 之后切页：20 / 30 / 22 / 25 / 36 / 24 / 23 / 28 / 13ms
+- 结论：热启动下打开与切页都正常；首次切页的 1.3s 属于 PowerPoint 自身首次渲染成本，不是 Lanterna 文件体积导致
+
+备注：冷启动第一次 `Presentations.Open` 曾测得 11.0s，同机第二次同文件为 212ms，差异来自 PowerPoint 进程/字体等冷启动，不归因于 pptx。

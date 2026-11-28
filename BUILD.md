@@ -178,11 +178,14 @@ $pres.Close(); $ppt.Quit()
 $env:LANTERNA_CDP='http://127.0.0.1:9477'
 $env:LANTERNA_PERF_PAGES='30'
 node scripts/perf-1.0.mjs
+node scripts/perf-100-deep.mjs
 ```
 
-- 结果：11 PASS / 0 FAIL，记录 `review-1.0/perf-1.0.txt`。
+- 结果：`perf-1.0` 11 PASS / 0 FAIL，记录 `review-1.0/perf-1.0.txt`；`perf-100-deep` 6 PASS / 0 FAIL，记录 `review-1.0/perf-100.txt`。
 - 30 页 deck 连续拖动：p95 帧间隔 6.2ms、最大 24.4ms、长任务 0。
 - 100 页 deck 打开并完成缩略图渲染：164ms（红线 1s）。
+- 100 页深度：拖动 p95 6.2ms、100 张缩略图滚动 p95 6.2ms、全量主题切换 65ms、保存 309ms。
+- 100 页导出 `.pptx` 280,805 B；PowerPoint 热启动打开 212ms、可见窗口 780ms，首次切页 1.3s 后稳定在 13–36ms，记录 `review-1.0/ppt-100-check.txt`。
 - 缩略图 `480×270`，只重绘内容变化的页。
 - 停止编辑 4 秒后自动保存，9 秒观察窗口内没有 `.busy-overlay`，没有保存 toast，`dirty=false`。
 
