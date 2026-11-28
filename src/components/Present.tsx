@@ -1,0 +1,197 @@
+import { useEffect, useRef, useState } from "react";
+import { invoke } from "@tauri-apps/api/core";
+import type { Deck, Slide } from "../lib/model";
+import { themeOf } from "../lib/model";
+import { drawSlide, nextAnimated } from "../lib/render";
+import type { PresenterPayload } from "../lib/presenter";
+
+type Props = { deck: Deck; start: number; onClose: () => void; onShowPresenter: () => void };
+
+function visibleElements(slide: Slide, step: number) {
+  let animated = 0;
+  return slide.elements.filter((element) => {
+    if (!element.animation) return true;
+    animated += 1;
+    return animated <= step;
+  });
+}
+
+function animatedCount(slide: Slide): number {
+  return slide.elements.filter((element) => element.animation).length;
+}
+
+export function Present({ deck, start, onClose, onShowPresenter }: Props) {
+  const [index, setIndex] = useState(start);
+  const [step, setStep] = useState(animatedCount(deck.slides[start]) ? 0 : 0);
+  const [phase, setPhase] = useState<"run" | "black" | "white">("run");
+  const [now, setNow] = useState(Date.now());
+  const [anim, setAnim] = useState<{ id: string; progress: number } | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const started = useRef(Date.now());
+  const stepRef = useRef(0);
+  const slide = deck.slides[index];
+  const theme = themeOf(deck);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "ArrowRight" || event.key === "ArrowDown" || event.key === "PageDown" || event.key === " ") {
+        event.preventDefault();
+        advance();
+      } else if (event.key === "ArrowLeft" || event.key === "ArrowUp" || event.key === "PageUp") {
+        event.preventDefault();
+        back();
+      } else if (event.key === "Escape") {
+        if (phase !== "run") setPhase("run");
+        else {
+          document.exitFullscreen?.().catch(() => undefined);
+          onClose();
+        }
+      } else if (event.key === "b" || event.key === "B") {
+        setPhase(phase === "black" ? "run" : "black");
+      } else if (event.key === "w" || event.key === "W") {
+        setPhase(phase === "white" ? "run" : "white");
+      } else if (event.key === "s" || event.key === "S") {
+        onShowPresenter();
+      } else if (event.key === "Home") {
+        setIndex(0); setStep(0);
+      } else if (event.key === "End") {
+        setIndex(deck.slides.length - 1); setStep(0);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [index, step, phase, deck.slides.length, onClose, onShowPresenter]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    drawSlide(ctx, { ...slide, elements: visibleElements(slide, step) }, theme, {
+      animId: anim?.id,
+      animProgress: anim?.progress,
+    });
+  }, [slide, step, anim, theme, now]);
+
+  useEffect(() => {
+    const fit = () => {
+      const wrap = wrapRef.current;
+      const canvas = canvasRef.current;
+      if (!wrap || !canvas) return;
+      const ratio = Math.min(wrap.clientWidth / 1280, wrap.clientHeight / 720);
+      canvas.style.width = `${1280 * ratio}px`;
+      canvas.style.height = `${720 * ratio}px`;
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    if (wrapRef.current) observer.observe(wrapRef.current);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!slide) return;
+    let cancelled = false;
+    const previousStep = stepRef.current;
+    stepRef.current = step;
+    if (step <= previousStep) { setAnim(null); return; }
+    const last = [...visibleElements(slide, step)].reverse().find((element) => element.animation);
+    if (!last?.animation) { setAnim(null); return; }
+    const animation = last.animation;
+    let started = false;
+    let raf = 0;
+    const run = () => {
+      const t0 = performance.now();
+      const tick = (time: number) => {
+        if (cancelled) return;
+        const progress = Math.min(1, (time - t0) / Math.max(80, animation.duration));
+        setAnim({ id: last.id, progress });
+        if (progress < 1) raf = requestAnimationFrame(tick);
+      };
+      raf = requestAnimationFrame(tick);
+    };
+    const delay = window.setTimeout(() => { started = true; run(); }, Math.max(0, animation.delay));
+    return () => { cancelled = true; window.clearTimeout(delay); cancelAnimationFrame(raf); };
+  }, [slide, step]);
+
+  useEffect(() => {
+    const redraw = () => setNow((value) => value + 1);
+    window.addEventListener("lanterna:image", redraw);
+    return () => window.removeEventListener("lanterna:image", redraw);
+  }, []);
+
+  const advance = () => {
+    if (step < animatedCount(slide)) { setStep(step + 1); return; }
+    if (index < deck.slides.length - 1) { setIndex(index + 1); setStep(0); setPhase("run"); }
+  };
+  const back = () => {
+    if (step > 0) { setStep(step - 1); return; }
+    if (index > 0) {
+      const previous = deck.slides[index - 1];
+      setIndex(index - 1);
+      setStep(animatedCount(previous));
+      setPhase("run");
+    }
+  };
+
+  const elapsed = Math.floor((now - started.current) / 1000);
+  const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
+  const totalStep = animatedCount(slide);
+
+  useEffect(() => {
+    let alive = true;
+    let ticks = 0;
+    const send = () => {
+      const payload: PresenterPayload = {
+        deck,
+        index,
+        total: deck.slides.length,
+        step,
+        steps: animatedCount(slide),
+        elapsed: Math.floor((Date.now() - started.current) / 1000),
+        phase,
+      };
+      void invoke("presenter_state", { payload }).catch((error) => {
+        (window as unknown as { __presenterError?: string }).__presenterError = String(error);
+      });
+    };
+    send();
+    const timer = window.setInterval(() => {
+      if (!alive) return;
+      ticks += 1;
+      send();
+    }, 1000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [deck, index, step, phase, slide]);
+
+  return (
+    <div className={`present-stage phase-${phase}`} data-step={step} data-steps={totalStep} onClick={advance}>
+      <div className="present-frame" ref={wrapRef}>
+        <canvas
+          key={`${slide.id}-${index}`}
+          ref={canvasRef}
+          width={1280}
+          height={720}
+          className={`present-canvas transition-${slide.transition}`}
+        />
+      </div>
+      {phase === "black" && <div className="blank black" />}
+      {phase === "white" && <div className="blank white" />}
+      <div className="present-progress"><span style={{ width: `${((index + 1) / deck.slides.length) * 100}%` }} /></div>
+      <div className="present-hud" onClick={(event) => event.stopPropagation()}>
+        <span>{index + 1} / {deck.slides.length}</span>
+        <span className="hud-sep">·</span>
+        <span>{clock}</span>
+        <button onClick={onShowPresenter}>讲者窗口</button>
+        <button onClick={() => setPhase(phase === "black" ? "run" : "black")}>黑屏</button>
+        <button onClick={() => setPhase(phase === "white" ? "run" : "white")}>白屏</button>
+        <button onClick={onClose}>退出</button>
+      </div>
+    </div>
+  );
+}

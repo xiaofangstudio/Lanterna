@@ -1,0 +1,49 @@
+Lanterna 1.0 E2E · PASS 47 / FAIL 0
+PASS 版本为 1.0.0 · 1.0.0
+PASS 欢迎页六套模板 · 6 套
+PASS 欢迎页截图 · 1360×860
+PASS 新建演示三页 · 3 页
+PASS 主题 ember 生效 · ember
+PASS 编辑器初始截图 · 标题页 + 缩略图 + 属性栏
+PASS 属性栏无横向溢出 · {"width":266,"scrollWidth":265,"clientWidth":265}
+PASS 切换午夜主题 · midnight
+PASS 切换日出主题 · sunrise
+PASS 插入文字/形状/表格 · ["text","shape","table","before"]
+PASS 元素计数增加 3 · 3 → 6
+PASS 保存原生 pptx · 22898 B
+PASS 保存后脏标记清除 · false
+PASS 重开保留页数 · 3 页
+PASS 重开保留主题 · ember
+PASS 重开保留备注 · 这一页讲三件事：画布、主题、放映与导出。
+PASS 重开保留切换 · push
+PASS 重开保留动画 · fade
+PASS 重开保留新增文字 · 1.0 验收
+PASS pptx 含原生部件 · ppt/lanterna.xml
+PASS pptx 含 [Content_Types].xml
+PASS pptx 含 _rels/.rels
+PASS pptx 含 ppt/presentation.xml
+PASS pptx 含 ppt/_rels/presentation.xml.rels
+PASS 原生部件可解析 · 3 页
+PASS 拖动改变位置 · 240,250 → 268,250
+PASS 缩放改变尺寸 · 840×300 → 876×324
+PASS 新建幻灯片 · 4 页
+PASS 导出 pptx · 25662 B
+PASS 导出 PDF · 137807 B
+PASS 导出 HTML · 261224 B
+PASS 导出 PNG 张数 · 4 张
+PASS PDF 页数 · 4 页
+PASS HTML 含四页 · 4 页
+PASS HTML 自包含图片 · data URL
+PASS 放映初始动画步 · {"step":"0","steps":"2"}
+PASS 动画推进到第 1 步 · 1
+PASS 动画推进到第 2 步 · 2
+PASS 900 宽无横向溢出 · 900/900
+PASS 900 宽属性栏不溢出 · {"sw":217,"cw":217}
+PASS 独立讲者窗口打开 · 2
+PASS 讲者窗口收到备注 · 备注可见
+PASS 讲者显示页码 · 1 / 3
+PASS 退出放映关闭讲者窗口 · 已关闭
+PASS 导入第三方 pptx 页数 · 2 页
+PASS 导入第三方 pptx 文本 · 标题
+PASS 控制台无错误
+console errors: 0

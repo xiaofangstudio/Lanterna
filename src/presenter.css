@@ -1,0 +1,31 @@
+.presenter-view { width: 100%; height: 100%; background: #141312; color: #ece7e1; display: flex; flex-direction: column; font-family: "PingFang SC", "Microsoft YaHei", sans-serif; }
+.pv-head { height: 54px; padding: 0 18px; display: flex; align-items: center; gap: 16px; border-bottom: 1px solid #2c2824; background: #191715; }
+.pv-brand { display: flex; align-items: center; gap: 8px; }
+.pv-brand .brand-mark { width: 24px; height: 19px; background: #241f1b; }
+.pv-brand b { font-size: 13px; letter-spacing: .02em; }
+.pv-brand span:last-child { font-size: 10px; color: #9a9087; border-left: 1px solid #3a342e; padding-left: 9px; }
+.pv-status { margin-left: auto; display: flex; align-items: center; gap: 7px; font-size: 10px; color: #a99f95; }
+.pv-dot { width: 6px; height: 6px; background: #ff7a2f; border-radius: 50%; box-shadow: 0 0 0 3px rgba(255,122,47,.12); }
+.pv-page { font-family: "Cascadia Code", monospace; font-size: 11px; color: #cfc5ba; border: 1px solid #38322c; border-radius: 6px; padding: 4px 8px; }
+.pv-grid { flex: 1; display: grid; grid-template-columns: 1.2fr 1.15fr 0.92fr; min-height: 0; }
+.pv-grid section { padding: 20px 20px 16px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pv-notes { border-right: 1px solid #2b2723; }
+.pv-label { font-size: 9px; color: #91877c; letter-spacing: .12em; text-transform: uppercase; }
+.pv-notes-text { margin-top: 14px; font-size: 19px; line-height: 1.75; color: #f1ebe4; white-space: pre-wrap; overflow-y: auto; flex: 1; }
+.pv-keys { margin-top: 10px; font-size: 9px; color: #6e645b; line-height: 1.5; }
+.pv-current { border-right: 1px solid #2b2723; justify-content: center; }
+.pv-frame { margin-top: 14px; width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 6px; overflow: hidden; box-shadow: 0 12px 30px rgba(0,0,0,.35); }
+.pv-canvas { display: block; width: 100%; height: 100%; }
+.pv-wait { flex: 1; display: flex; align-items: center; justify-content: center; color: #6f655b; font-size: 12px; }
+.pv-side { justify-content: flex-start; }
+.pv-clock { font-family: "Cascadia Code", monospace; font-size: 34px; letter-spacing: .02em; color: #fff; margin: 4px 0 16px; }
+.pv-next-label { margin-bottom: 8px; }
+.pv-next-frame { width: 100%; aspect-ratio: 16/9; background: #000; border-radius: 5px; overflow: hidden; opacity: .85; }
+.pv-next-title { margin-top: 8px; font-size: 12px; font-weight: 600; color: #e8e0d7; }
+.pv-next-notes { margin-top: 5px; font-size: 10px; line-height: 1.55; color: #9c9186; max-height: 70px; overflow: hidden; }
+.pv-end { margin-top: 10px; font-size: 12px; color: #9a8e82; }
+@media (max-width: 880px) {
+  .pv-grid { grid-template-columns: 1fr 1fr; }
+  .pv-side { display: none; }
+  .pv-notes-text { font-size: 17px; }
+}

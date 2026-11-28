@@ -1,0 +1,165 @@
+export type ThemeId = "ember" | "midnight" | "forest" | "slate" | "sunrise" | "mono";
+
+export type Theme = {
+  id: ThemeId;
+  name: string;
+  bg: string;
+  panel: string;
+  text: string;
+  muted: string;
+  accent: string;
+  soft: string;
+  font: string;
+  titleFont: string;
+  decor: string;
+};
+
+export type ShapeKind = "rect" | "roundRect" | "ellipse" | "triangle" | "arrow" | "line";
+export type AnimKind = "fade" | "fly" | "zoom";
+export type TransitionKind = "fade" | "push" | "wipe" | "reveal" | "none";
+export type LayoutKind = "title" | "content" | "two" | "image" | "blank";
+
+export type Animation = { kind: AnimKind; delay: number; duration: number; order: number };
+
+export type SlideElement = {
+  id: string;
+  type: "text" | "shape" | "image" | "table";
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text?: string;
+  fontSize?: number;
+  fontWeight?: number;
+  lineHeight?: number;
+  color?: string;
+  align?: "left" | "center" | "right";
+  valign?: "top" | "middle" | "bottom";
+  fill?: string;
+  stroke?: string;
+  strokeWidth?: number;
+  shape?: ShapeKind;
+  src?: string;
+  rows?: string[][];
+  placeholder?: string;
+  animation?: Animation;
+};
+
+export type Slide = {
+  id: string;
+  layout: LayoutKind;
+  transition: TransitionKind;
+  background?: string;
+  notes: string;
+  elements: SlideElement[];
+};
+
+export type Deck = {
+  version: number;
+  title: string;
+  theme: ThemeId;
+  width: number;
+  height: number;
+  slides: Slide[];
+};
+
+export const THEMES: Theme[] = [
+  {
+    id: "ember", name: "赤陶", bg: "#fff8f2", panel: "#ffffff", text: "#2a1e14", muted: "#8a7565",
+    accent: "#e8590c", soft: "#ffe4d4", font: "PingFang SC", titleFont: "PingFang SC", decor: "#f6c1a2"
+  },
+  {
+    id: "midnight", name: "午夜", bg: "#111827", panel: "#1b2537", text: "#f3f6ff", muted: "#a5b0c7",
+    accent: "#ffa94d", soft: "#3a2a18", font: "PingFang SC", titleFont: "PingFang SC", decor: "#334155"
+  },
+  {
+    id: "forest", name: "松林", bg: "#f4f9f4", panel: "#ffffff", text: "#193126", muted: "#70877a",
+    accent: "#2f8f5b", soft: "#dff0e6", font: "Source Han Serif SC", titleFont: "Source Han Serif SC", decor: "#a8cfb8"
+  },
+  {
+    id: "slate", name: "岩蓝", bg: "#f3f6fb", panel: "#ffffff", text: "#1f2937", muted: "#77839a",
+    accent: "#3b6ea8", soft: "#dfeaf7", font: "PingFang SC", titleFont: "PingFang SC", decor: "#b7cbe0"
+  },
+  {
+    id: "sunrise", name: "日出", bg: "#fffaf0", panel: "#ffffff", text: "#3b2a14", muted: "#927b57",
+    accent: "#f08a24", soft: "#ffe9c7", font: "PingFang SC", titleFont: "PingFang SC", decor: "#f4c98a"
+  },
+  {
+    id: "mono", name: "黑白", bg: "#f7f7f5", panel: "#ffffff", text: "#1c1c1a", muted: "#7a7a74",
+    accent: "#1c1c1a", soft: "#e7e7e2", font: "PingFang SC", titleFont: "PingFang SC", decor: "#cdcdc6"
+  },
+];
+
+export const themeOf = (deck: Deck): Theme => THEMES.find((theme) => theme.id === deck.theme) ?? THEMES[0];
+
+export const uid = (prefix: string) =>
+  `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+
+export const freshDeck = (title = "未命名演示"): Deck => ({
+  version: 1,
+  title,
+  theme: "ember",
+  width: 1280,
+  height: 720,
+  slides: [
+    layoutSlide("title", "ember"),
+    layoutSlide("content", "ember"),
+    layoutSlide("two", "ember"),
+  ],
+});
+
+export function layoutSlide(kind: LayoutKind, themeId: ThemeId = "ember"): Slide {
+  const theme = THEMES.find((item) => item.id === themeId) ?? THEMES[0];
+  const base: Slide = {
+    id: uid("slide"), layout: kind, transition: "fade", notes: "",
+    elements: [],
+  };
+  const title = (text: string, y = 210, size = 76): SlideElement => ({
+    id: uid("text"), type: "text", x: 110, y, w: 1060, h: 110, text, fontSize: size,
+    fontWeight: 700, color: "text", align: "left", valign: "top", placeholder: text,
+  });
+  const rule: SlideElement = {
+    id: uid("shape"), type: "shape", x: 110, y: 350, w: 96, h: 7, shape: "rect", fill: "accent",
+  };
+  if (kind === "title") {
+    base.elements = [
+      title("演示标题", 210, 78),
+      { ...rule },
+      { id: uid("text"), type: "text", x: 110, y: 382, w: 820, h: 70, text: "副标题或一句说明", fontSize: 30, color: "muted" },
+    ];
+  } else if (kind === "content") {
+    base.elements = [
+      title("本页标题", 80, 50),
+      { ...rule, y: 152, w: 72, h: 5 },
+      {
+        id: uid("text"), type: "text", x: 110, y: 198, w: 1060, h: 430,
+        text: "要点一：把一句话讲清楚\n要点二：一页只讲一件事\n要点三：留白比堆满更有力",
+        fontSize: 30, color: "text", lineHeight: 1.65,
+      },
+    ];
+  } else if (kind === "two") {
+    base.elements = [
+      title("两栏对照", 64, 52),
+      { ...rule, y: 140, w: 72, h: 5 },
+      { id: uid("shape"), type: "shape", x: 110, y: 190, w: 480, h: 400, shape: "roundRect", fill: "soft" },
+      { id: uid("shape"), type: "shape", x: 690, y: 190, w: 480, h: 400, shape: "roundRect", fill: "soft" },
+      { id: uid("text"), type: "text", x: 146, y: 222, w: 408, h: 70, text: "左栏标题", fontSize: 32, fontWeight: 700, color: "accent" },
+      { id: uid("text"), type: "text", x: 146, y: 302, w: 408, h: 250, text: "左栏内容", fontSize: 24, color: "text" },
+      { id: uid("text"), type: "text", x: 726, y: 222, w: 408, h: 70, text: "右栏标题", fontSize: 32, fontWeight: 700, color: "accent" },
+      { id: uid("text"), type: "text", x: 726, y: 302, w: 408, h: 250, text: "右栏内容", fontSize: 24, color: "text" },
+    ];
+  } else if (kind === "image") {
+    base.elements = [
+      title("图片页标题", 64, 48),
+      { ...rule, y: 140, w: 72, h: 5 },
+      { id: uid("shape"), type: "shape", x: 110, y: 188, w: 1060, h: 440, shape: "roundRect", fill: "soft", stroke: "decor" },
+      { id: uid("text"), type: "text", x: 110, y: 360, w: 1060, h: 80, text: "双击图片占位，或从工具栏插入图片", fontSize: 24, color: "muted", align: "center" },
+    ];
+  } else {
+    base.elements = [];
+  }
+  return base;
+}
+
+export const cloneDeck = (deck: Deck): Deck => JSON.parse(JSON.stringify(deck)) as Deck;
+export const cloneSlide = (slide: Slide): Slide => JSON.parse(JSON.stringify(slide)) as Slide;

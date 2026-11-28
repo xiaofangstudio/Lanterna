@@ -1,0 +1,6 @@
+Lanterna 1.0 · PowerPoint 兼容性检查
+日期：2026-11-28
+文件：review-1.0\M15-powerpoint.pptx
+方法：Microsoft PowerPoint COM 打开（只读，无窗口）并导出 3 页 PNG 预览
+结果：PASS · 3 页 · 表格表头/正文、圆角形状、主题背景均正常渲染
+预览：review-1.0\ppt-check\幻灯片1.PNG ~ 幻灯片3.PNG

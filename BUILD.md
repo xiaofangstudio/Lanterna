@@ -1,0 +1,197 @@
+# Lanterna 构建与验收
+
+> Papyra 办公套件之四 · 演示文稿 · 版本 `1.0.0` · 2026-11-28
+
+## 一 环境
+
+| 项 | 版本 / 路径 |
+| --- | --- |
+| Windows | 10/11 x64，WebView2 Runtime |
+| Node.js | 22.x（本机 22.23.2） |
+| Rust | stable-x86_64-pc-windows-msvc |
+| Tauri | 2.x，NSIS 打包 |
+| 工程根 | `D:\20533\deskbox\fangwork\Papyra\Lanterna` |
+
+```powershell
+Set-Location 'D:\20533\deskbox\fangwork\Papyra\Lanterna'
+npm install
+```
+
+## 二 常用命令
+
+```powershell
+# 开发：Vite 1430 + Tauri 窗口
+npm run tauri dev
+
+# 只跑前端
+npm run dev            # http://localhost:1430
+
+# 类型检查 / Web 构建
+npx tsc --noEmit
+npm run build
+
+# Rust 检查
+Set-Location src-tauri; cargo check; Set-Location ..
+
+# 发布：release exe + NSIS
+npx tauri build
+
+# 应用图标（改了 assets/icon.svg 后）
+npx tauri icon assets/icon.png
+
+# 端到端（需要已启动窗口 + CDP）
+node scripts/e2e-1.0.mjs
+
+# MCP stdio
+node scripts/mcp-test.mjs
+
+# 单页 CDP 截图
+$env:LANTERNA_CDP='9473'; node scripts/capture.mjs
+```
+
+`scripts/e2e-1.0.mjs` 默认连 `http://127.0.0.1:9473`，找 `localhost:1430` 主页面。
+对安装版 / release 跑时：
+
+```powershell
+$env:LANTERNA_RELEASE='1'
+$env:LANTERNA_CDP='http://127.0.0.1:9474'
+node scripts/e2e-1.0.mjs
+```
+
+## 三 开发与 CDP 截图
+
+```powershell
+$env:WEBVIEW2_USER_DATA_FOLDER='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\webview-dev'
+$env:WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS='--remote-debugging-port=9473'
+Start-Process -FilePath 'cmd.exe' -ArgumentList '/c','npm run tauri dev > review-1.0\tauri-dev.log 2>&1'
+```
+
+- 主页面 `http://localhost:1430/`；讲者页 `presenter.html`。
+- 不要复用 Penna 的 9471；两个 Tauri 应用会抢同一个 CDP 端口。
+- `capture.mjs` 会优先选 `localhost:1430` 且排除 `presenter`，避免误截讲者窗口。
+
+```powershell
+$env:LANTERNA_CDP='9473'
+$env:LANTERNA_WIDTH='1360'; $env:LANTERNA_HEIGHT='860'
+$env:LANTERNA_ACTION='{}'      # 可选：先执行测试桥动作
+$env:LANTERNA_WAIT='700'
+node scripts/capture.mjs review-1.0/001-welcome.png
+```
+
+## 四 1.0 发布构建
+
+停止 dev，避免 `debug\lanterna.exe` 锁文件：
+
+```powershell
+taskkill /PID <dev-cmd-pid> /T /F
+npx tauri build
+```
+
+1.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,661,312 B | `080F56B3C04B0DC24FA60592E461D53CC02F1D9A21A739A2355CAD1506151947` |
+| `Lanterna_1.0.0_x64-setup.exe` | 1,452,263 B | `CCBEC0440FFE091BB9D601E1AC94D65BB62190871178C0C50ADE901141E25B4F` |
+| `Lanterna-1.0.0-portable-win64.zip` | 1,732,494 B | `FE0F0C1823FC5D37F3DE3A419C300341F9042485947A50B83411B13B3C1CF676` |
+
+- Rust release 编译 3m 16s。
+- NSIS 安装包 1.38 MiB。
+- 构建日志：`review-1.0/build-release.log`。
+
+## 五 安装烟测
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
+.\Lanterna_1.0.0_x64-setup.exe /S "/D=$install"
+```
+
+1.0 实际结果：
+
+- 退出码 0。
+- 安装内容 `lanterna.exe` 3,661,312 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.0.0`，ProductName `Lanterna`，Company `fangstudio`。
+- 安装版 exe SHA-256 `DF2AC039...945AC`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 E2E 47 PASS / 0 FAIL；安装版 MCP 11 PASS / 0 FAIL。
+- 卸载 `uninstall.exe /S` 退出码 0；安装目录删除；HKCU Uninstall 残留 0。
+- 记录：`review-1.0/install-smoke.txt`、`installed-e2e-1.0.txt`、`installed-mcp.txt`。
+
+## 六 便携包
+
+```powershell
+$stage='review-1.0\portable-lanterna'
+New-Item -ItemType Directory -Force $stage | Out-Null
+Copy-Item Lanterna.exe,LICENSE,release-notes-lanterna-1.0.0.md $stage
+'080F56B3...1947  Lanterna.exe' | Set-Content -Encoding ASCII "$stage\release-lanterna-1.0.0.sha256"
+Compress-Archive -Path "$stage\*" -DestinationPath Lanterna-1.0.0-portable-win64.zip -CompressionLevel Optimal
+```
+
+解压后 `Lanterna.exe` 与发布件 SHA-256 一致。
+
+## 七 MCP
+
+```powershell
+node scripts/mcp-test.mjs
+
+# 对安装版
+$env:LANTERNA_EXE='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke\lanterna.exe'
+node scripts/mcp-test.mjs
+```
+
+- stdio：`lanterna.exe --mcp`
+- 工具：`lanterna_info / lanterna_read_text / lanterna_validate_package / lanterna_deck_json`
+- 全部只读；`native` 由 `ppt/lanterna.xml` 是否存在决定，普通 pptx 不冒充原生。
+- 1.0 实测 11 PASS / 0 FAIL；普通 pptx 导入后 native=false。
+
+## 八 PowerPoint 兼容性
+
+```powershell
+$ppt=New-Object -ComObject PowerPoint.Application
+$ppt.Visible=1
+$pres=$ppt.Presentations.Open('review-1.0\M15-powerpoint.pptx',$true,$false,$false)
+"slides=$($pres.Slides.Count)"
+$pres.Export('review-1.0\ppt-check','PNG',1600,900)
+$pres.Close(); $ppt.Quit()
+```
+
+- 1.0 实测：3 页，表格表头/正文、圆角形状、主题背景均正常。
+- 预览：`review-1.0/ppt-check/幻灯片1.PNG` ~ `幻灯片3.PNG`。
+- 记录：`review-1.0/powerpoint-check.txt`。
+
+## 九 验收清单
+
+| 项 | 结果 |
+| --- | --- |
+| `npm run build` | PASS，59 modules |
+| `cargo check` | PASS |
+| E2E dev | 47 PASS / 0 FAIL |
+| E2E 安装版 | 47 PASS / 0 FAIL |
+| MCP dev | 11 PASS / 0 FAIL |
+| MCP 安装版 | 11 PASS / 0 FAIL |
+| PowerPoint | 3 页，打开与导出正常 |
+| 控制台错误 | 0 |
+
+截图文件：
+
+- `001-welcome.png` 欢迎页（1360×860）
+- `002-deck.png` 新建演示
+- `003-selected-text.png` 选中文字 + 属性栏
+- `004-theme-midnight.png` 午夜主题
+- `005-theme-sunrise.png` 日出主题
+- `006-final-editor.png` 1.0 标题页
+- `007-editor-900.png` 900×700
+- `008-present.png` 全屏放映
+- `009-presenter.png` 独立讲者窗口
+- `010-import-standard.png` 第三方 pptx 降级导入
+- `011-html-playback.png` HTML 放映包（临时验收图）
+
+## 十 已知构建 / 运行注意
+
+- Rust 命令不能写回 `#[tauri::command] pub fn`：Tauri 宏会生成同名重导出，`E0255`。当前命令全部是私有 `fn`。
+- Rust 端 `WebviewWindowBuilder` 建第二个 WebView 在 dev 下会得到 `about:blank`；讲者窗口必须由前端 `new WebviewWindow("presenter", { url: "presenter.html" })` 创建，路径用相对地址，能力文件 `windows` 必须同时含 `main` 与 `presenter`。
+- `ppt/lanterna.xml` 的 Content-Type 是 `application/vnd.fangstudio.lanterna+json`；PowerPoint 忽略未知部件，Lanterna 靠它无损恢复。
+- pptx 形状填充透明度必须写 `0`；写 `100` 会让形状在 PowerPoint 中全透明。
+- 表格正文填充用 `panel` 令牌；未注册令牌会落成 `000000`，PowerPoint 里变黑。
+- 普通 pptx 只按文本重建；导入时必须弹出降级清单，不能宣称格式还原。
+
+*小方工作室 · Lanterna 1.0 · Papyra 办公套件 ｜ 2026-11-28*

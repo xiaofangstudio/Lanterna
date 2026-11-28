@@ -1,0 +1,81 @@
+import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import type { Deck } from "../lib/model";
+import { themeOf } from "../lib/model";
+import { drawSlide } from "../lib/render";
+import type { PresenterPayload } from "../lib/presenter";
+
+function MiniSlide({ deck, index }: { deck: Deck; index: number }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const draw = () => {
+      const ctx = ref.current?.getContext("2d");
+      if (ctx && deck.slides[index]) drawSlide(ctx, deck.slides[index], themeOf(deck));
+    };
+    draw();
+    window.addEventListener("lanterna:image", draw);
+    return () => window.removeEventListener("lanterna:image", draw);
+  }, [deck, index]);
+  return <canvas ref={ref} width={1280} height={720} className="pv-canvas" />;
+}
+
+export function PresenterView() {
+  const [payload, setPayload] = useState<PresenterPayload | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    const unlisten = listen<PresenterPayload>("lanterna:presenter", (event) => {
+      if (!alive) return;
+      setPayload(event.payload);
+    });
+    return () => { alive = false; void unlisten.then((fn) => fn()); };
+  }, []);
+
+  const deck = payload?.deck;
+  const index = payload?.index ?? 0;
+  const total = payload?.total ?? 0;
+  const notes = deck?.slides[index]?.notes ?? "";
+  const next = deck?.slides[index + 1];
+  const nextTitle = next?.elements.find((element) => element.type === "text")?.text ?? "";
+  const nextNotes = next?.notes ?? "";
+  const elapsed = payload?.elapsed ?? 0;
+  const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(Math.floor(elapsed % 60)).padStart(2, "0")}`;
+  const phase = payload?.phase === "black" ? "黑屏" : payload?.phase === "white" ? "白屏" : "";
+
+  return (
+    <div className="presenter-view">
+      <header className="pv-head">
+        <div className="pv-brand">
+          <span className="brand-mark"><i /><i /></span>
+          <b>Lanterna</b>
+          <span>讲者视图</span>
+        </div>
+        <div className="pv-status"><span className="pv-dot" />放映中{phase ? ` · ${phase}` : ""}</div>
+        <div className="pv-page">{total ? `${index + 1} / ${total}` : "待机"}</div>
+      </header>
+      <main className="pv-grid">
+        <section className="pv-notes">
+          <span className="pv-label">本页备注</span>
+          <div className="pv-notes-text">{notes || "这一页还没有备注。"}</div>
+          <div className="pv-keys">翻页请操作放映窗口 · 备注来自编辑页底部抽屉</div>
+        </section>
+        <section className="pv-current">
+          <span className="pv-label">当前画面 · 动画 {payload?.step ?? 0}/{payload?.steps ?? 0}</span>
+          {deck ? <div className="pv-frame"><MiniSlide deck={deck} index={index} /></div> : <div className="pv-wait">等待放映开始…</div>}
+        </section>
+        <section className="pv-side">
+          <span className="pv-label">计时</span>
+          <div className="pv-clock">{clock}</div>
+          <span className="pv-label pv-next-label">下一页</span>
+          {next ? (
+            <>
+              <div className="pv-next-frame"><MiniSlide deck={deck!} index={index + 1} /></div>
+              <div className="pv-next-title">{nextTitle || "（无标题）"}</div>
+              {nextNotes && <div className="pv-next-notes">{nextNotes}</div>}
+            </>
+          ) : <div className="pv-end">演示结束 · 可以收尾了</div>}
+        </section>
+      </main>
+    </div>
+  );
+}
