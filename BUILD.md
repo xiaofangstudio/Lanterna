@@ -168,7 +168,7 @@ $pres.Close(); $ppt.Quit()
 | MCP dev | 11 PASS / 0 FAIL |
 | MCP 安装版 | 11 PASS / 0 FAIL |
 | 讲者窗口关闭后重开 | 4 PASS / 0 FAIL，页码与备注恢复 |
-| 性能烟测（30 页） | 9 PASS / 0 FAIL，拖动 p95 6.2ms、最大 12.1ms、长任务 0 |
+| 性能烟测（30 页） | 11 PASS / 0 FAIL，拖动 p95 6.2ms、最大 24.4ms、长任务 0；100 页打开并渲染缩略图 164ms |
 | PowerPoint | 4 页，打开与导出正常 |
 | 控制台错误 | 0 |
 

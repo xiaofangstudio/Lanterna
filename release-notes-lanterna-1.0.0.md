@@ -29,7 +29,7 @@ Lanterna 是 Papyra 的演示文稿工作台：在 1280×720 画布上做文字�
 
 - `scripts/e2e-1.0.mjs`：release 与安装版各 47 PASS / 0 FAIL，控制台 0 错误。
 - 讲者窗口关闭后重开：4 PASS / 0 FAIL，页码与备注恢复。
-- 性能烟测：`scripts/perf-1.0.mjs` 9 PASS / 0 FAIL；30 页拖动 p95 6.2ms、最大 12.1ms、长任务 0；自动保存不弹阻塞遮罩。
+- 性能烟测：`scripts/perf-1.0.mjs` 11 PASS / 0 FAIL；30 页拖动 p95 6.2ms、最大 24.4ms、长任务 0；100 页打开并渲染缩略图 164ms；自动保存不弹阻塞遮罩。
 - `scripts/mcp-test.mjs`：release 与安装版各 11 PASS / 0 FAIL。
 - 安装版最终导出的 `M15-export.pptx` 由 Microsoft PowerPoint 打开成功，4 页，表格与形状正常渲染。
 - 静默安装 / 卸载退出码 0，Version 1.0.0；构建、便携包与 SHA-256 见 `BUILD.md` 与 `release-lanterna-1.0.0.sha256`。

@@ -16,7 +16,9 @@ function check(name, condition, detail = "") {
 }
 
 const file = P("perf-autosave.pptx");
+const file100 = P("perf-100.pptx");
 try { fs.unlinkSync(file); } catch {}
+try { fs.unlinkSync(file100); } catch {}
 const browser = await puppeteer.connect({ browserURL: CDP, defaultViewport: null });
 const page = (await browser.pages()).find((p) => p.url().startsWith("http://tauri.localhost/") || p.url().includes("localhost:1430"));
 if (!page) throw new Error("找不到 Lanterna 主页面");
@@ -27,7 +29,7 @@ await page.evaluate((pages) => {
   for (let i = 3; i < pages; i += 1) window.__lanterna.addSlide();
   window.__lanterna.go(0);
 }, PAGES);
-await sleep(900);
+await sleep(1500);
 
 const state = await page.evaluate(() => window.__lanterna.getState());
 const target = state.deck.slides[0].elements.find((element) => element.type === "text");
@@ -102,6 +104,37 @@ const after = await page.evaluate(() => window.__lanterna.getState());
 check("自动保存不弹阻塞遮罩", autosave.busy === false);
 check("自动保存完成后 dirty=false", after.dirty === false, after.path || "无路径");
 check("自动保存不弹提示", autosave.toast === "");
+
+await page.evaluate(() => {
+  window.__lanterna.newDeck("ember");
+  while (window.__lanterna.getState().slideCount < 100) window.__lanterna.addSlide();
+});
+await sleep(600);
+await page.evaluate((target) => window.__lanterna.save(target), file100);
+const hundred = await page.evaluate(async (target) => {
+  window.__lanterna.newDeck("ember");
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  const startedAt = performance.now();
+  await window.__lanterna.open(target);
+  await new Promise((resolve) => {
+    const tick = () => {
+      if (document.querySelectorAll(".thumb-canvas").length >= 100) {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      } else {
+        requestAnimationFrame(tick);
+      }
+    };
+    requestAnimationFrame(tick);
+  });
+  return {
+    ms: performance.now() - startedAt,
+    thumbs: document.querySelectorAll(".thumb-canvas").length,
+    thumbWidth: document.querySelector(".thumb-canvas")?.width ?? 0,
+  };
+}, file100);
+check("100 页打开并渲染缩略图 ≤ 1s", hundred.ms <= 1000, `${hundred.ms.toFixed(0)}ms`);
+check("100 页缩略图数量一致", hundred.thumbs === 100, String(hundred.thumbs));
+try { fs.unlinkSync(file100); } catch {}
 
 fs.writeFileSync(P("perf-1.0.txt"), `Lanterna 1.0 性能烟测 · PASS ${passed} / FAIL ${failed}\n${JSON.stringify(perf)}\n${log.join("\n")}\n`, "utf8");
 await browser.disconnect();
