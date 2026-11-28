@@ -1,0 +1,9 @@
+Lanterna 功能烟测
+STEP ready
+STEP animations el-mx0iea07-4wpc el-mx0iea07-vq2o
+STEP present
+PASS L 打开激光笔 — {"dot":true,"laserClass":true,"active":true}
+PASS 激光红点落在指针位置
+PASS Escape 先关激光笔
+PASS 退出放映回到编辑器
+PASS 控制台无错误

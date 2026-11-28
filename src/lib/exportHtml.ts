@@ -28,19 +28,51 @@ const notesBlock = (notes: string) =>
 
 export function buildPdfHtml(deck: Deck, includeNotes: boolean): string {
   const theme = themeOf(deck);
+  const imageW = 13.333;
+  const imageH = imageW * (deck.height / deck.width);
+  const pageH = imageH + (includeNotes ? 1.7 : 0);
   const images = deck.slides.map((slide, index) => {
     const image = slideDataUrl(deck, index, 1.5);
     if (!includeNotes) return `<section class="page"><img src="${image}"/></section>`;
     return `<section class="page"><img src="${image}"/><div class="note"><b>第 ${index + 1} 页备注</b><br/>${htmlEscape(slide.notes || "（无备注）").replace(/\n/g, "<br/>")}</div></section>`;
   }).join("\n");
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"/><title>${htmlEscape(deck.title)}</title><style>
-@page{size:13.333in ${includeNotes ? "9.2in" : "7.5in"};margin:0}
+@page{size:${imageW}in ${pageH}in;margin:0}
 *{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}
-.page{width:13.333in;height:${includeNotes ? "9.2in" : "7.5in"};page-break-after:always;position:relative;overflow:hidden}
+.page{width:${imageW}in;height:${pageH}in;page-break-after:always;position:relative;overflow:hidden}
 .page:last-child{page-break-after:auto}
-.page img{display:block;width:13.333in;height:7.5in}
+.page img{display:block;width:${imageW}in;height:${imageH}in}
 .note{height:1.7in;padding:.18in .3in;font-family:${theme.font},sans-serif;font-size:10.5pt;line-height:1.5;color:#555;border-top:1px solid #ddd}
 </style></head><body>${images}</body></html>`;
+}
+
+/** 讲义：把多页幻灯片排到一张纸上，供打印分发。 */
+export function buildHandoutHtml(deck: Deck, perSheet: 2 | 4 | 6): string {
+  const theme = themeOf(deck);
+  const cols = 2;
+  const rows = perSheet / cols;
+  const images = deck.slides.map((slide, index) => {
+    const image = slideDataUrl(deck, index, 1.5);
+    return `<div class="cell"><img src="${image}" alt="第 ${index + 1} 页"/><span class="num">${index + 1}</span></div>`;
+  });
+  const pages: string[] = [];
+  for (let start = 0; start < images.length; start += perSheet) {
+    const cells = images.slice(start, start + perSheet).join("\n");
+    const blanks = Array.from({ length: Math.max(0, perSheet - (images.length - start)) }, () => `<div class="cell blank"></div>`).join("");
+    pages.push(`<section class="sheet"><div class="grid" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${rows},1fr)">${cells}${blanks}</div><footer>${htmlEscape(deck.title)} · 第 ${start / perSheet + 1} 张</footer></section>`);
+  }
+  return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"/><title>${htmlEscape(deck.title)} · 讲义</title><style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;font-family:${theme.font},sans-serif}
+.sheet{width:297mm;height:210mm;padding:7mm 8mm 11mm;page-break-after:always;position:relative;display:flex;flex-direction:column}
+.sheet:last-child{page-break-after:auto}
+.grid{flex:1;display:grid;gap:.16in;min-height:0}
+.cell{position:relative;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid #ddd;overflow:hidden}
+.cell img{max-width:100%;max-height:100%;object-fit:contain}
+.cell.blank{border-style:dashed;border-color:#eee}
+.num{position:absolute;right:5px;bottom:3px;font-size:9pt;color:#888}
+footer{margin-top:.12in;font-size:9pt;color:#777;text-align:center}
+</style></head><body>${pages.join("\n")}</body></html>`;
 }
 
 export function buildPlaybackHtml(deck: Deck): string {

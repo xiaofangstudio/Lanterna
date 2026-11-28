@@ -14,14 +14,17 @@ function MiniSlide({ deck, index }: { deck: Deck; index: number }) {
       const ctx = ref.current?.getContext("2d");
       if (!ctx || !deck.slides[index]) return;
       ctx.setTransform(MINI_SCALE, 0, 0, MINI_SCALE, 0, 0);
-      drawSlide(ctx, deck.slides[index], themeOf(deck));
+      drawSlide(ctx, deck.slides[index], themeOf(deck), {
+        width: deck.width, height: deck.height, pageNumber: index + 1, totalPages: deck.slides.length,
+        showSlideNumber: deck.showSlideNumber, footer: deck.footer,
+      });
       ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
     draw();
     window.addEventListener("lanterna:image", draw);
     return () => window.removeEventListener("lanterna:image", draw);
   }, [deck, index]);
-  return <canvas ref={ref} width={1280 * MINI_SCALE} height={720 * MINI_SCALE} className="pv-canvas" />;
+  return <canvas ref={ref} width={deck.width * MINI_SCALE} height={deck.height * MINI_SCALE} className="pv-canvas" style={{ aspectRatio: `${deck.width} / ${deck.height}` }} />;
 }
 
 export function PresenterView() {
@@ -66,7 +69,7 @@ export function PresenterView() {
         </section>
         <section className="pv-current">
           <span className="pv-label">当前画面 · 动画 {payload?.step ?? 0}/{payload?.steps ?? 0}</span>
-          {deck ? <div className="pv-frame"><MiniSlide deck={deck} index={index} /></div> : <div className="pv-wait">等待放映开始…</div>}
+          {deck ? <div className="pv-frame" style={{ aspectRatio: `${deck.width} / ${deck.height}` }}><MiniSlide deck={deck} index={index} /></div> : <div className="pv-wait">等待放映开始…</div>}
         </section>
         <section className="pv-side">
           <span className="pv-label">计时</span>
@@ -74,7 +77,7 @@ export function PresenterView() {
           <span className="pv-label pv-next-label">下一页</span>
           {next ? (
             <>
-              <div className="pv-next-frame"><MiniSlide deck={deck!} index={index + 1} /></div>
+              <div className="pv-next-frame" style={{ aspectRatio: `${deck!.width} / ${deck!.height}` }}><MiniSlide deck={deck!} index={index + 1} /></div>
               <div className="pv-next-title">{nextTitle || "（无标题）"}</div>
               {nextNotes && <div className="pv-next-notes">{nextNotes}</div>}
             </>

@@ -1,20 +1,31 @@
 import { useEffect, useRef } from "react";
-import type { Deck, Slide, Theme } from "../lib/model";
+import type { Deck, Slide } from "../lib/model";
 import { themeOf } from "../lib/model";
 import { drawSlide } from "../lib/render";
 
 const THUMB_SCALE = 0.375;
 
-function Thumb({ slide, theme }: { slide: Slide; theme: Theme }) {
+function Thumb({ deck, slide, index }: { deck: Deck; slide: Slide; index: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
     if (!ctx) return;
     ctx.setTransform(THUMB_SCALE, 0, 0, THUMB_SCALE, 0, 0);
-    drawSlide(ctx, slide, theme);
+    drawSlide(ctx, slide, themeOf(deck), {
+      width: deck.width, height: deck.height, pageNumber: index + 1, totalPages: deck.slides.length,
+      showSlideNumber: deck.showSlideNumber, footer: deck.footer,
+    });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-  }, [slide, theme]);
-  return <canvas ref={ref} width={1280 * THUMB_SCALE} height={720 * THUMB_SCALE} className="thumb-canvas" />;
+  }, [deck, slide, index]);
+  return (
+    <canvas
+      ref={ref}
+      width={deck.width * THUMB_SCALE}
+      height={deck.height * THUMB_SCALE}
+      className="thumb-canvas"
+      style={{ aspectRatio: `${deck.width} / ${deck.height}` }}
+    />
+  );
 }
 
 type Props = {
@@ -28,7 +39,6 @@ type Props = {
 };
 
 export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicate, onDelete }: Props) {
-  const theme = themeOf(deck);
   return (
     <aside className="thumb-rail">
       <div className="rail-head">
@@ -51,7 +61,7 @@ export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicat
             onClick={() => onSelect(slideIndex)}
           >
             <span className="thumb-index">{String(slideIndex + 1).padStart(2, "0")}</span>
-            <Thumb slide={slide} theme={theme} />
+            <Thumb deck={deck} slide={slide} index={slideIndex} />
             <div className="thumb-actions" onClick={(event) => event.stopPropagation()}>
               <button title="复制" onClick={() => onDuplicate(slideIndex)}>⧉</button>
               <button title="删除" onClick={() => onDelete(slideIndex)}>×</button>

@@ -1,6 +1,6 @@
 # Lanterna 构建与验收
 
-> Papyra 办公套件之四 · 演示文稿 · 版本 `1.0.0` · 2026-11-28
+> Papyra 办公套件之四 · 演示文稿 · 版本 `1.3.0` · 2026-11-28
 
 ## 一 环境
 
@@ -99,6 +99,29 @@ npx tauri build
 - NSIS 安装包 1.39 MiB。
 - 构建日志：`review-1.0/build-release.log`。
 
+1.2.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,680,768 B | `131B374B7742BB7E2359A0B2FACE0F37DAE3F1AC86C9495B68585A944084E93A` |
+| `Lanterna_1.2.0_x64-setup.exe` | 1,457,389 B | `DD8F9FCF8885D69C2D052DB64B620F0859B2B6668347A8CBD4710596BBFABC39` |
+| `Lanterna-1.2.0-portable-win64.zip` | 1,736,780 B | `71FE2CCDD982F864CEFA05FBD25872A6D9C144BCF66AB5C1B45D78FCCC68F2F6` |
+
+- 第二次构建改动只涉及前端（A4 讲义 CSS），Rust 增量约 2m 14s；最终安装包 1.39 MiB。
+- 1.2 端到端：安装版 `e2e-1.2.mjs` 23 PASS / 0 FAIL、`e2e-1.0.mjs` 47 PASS / 0 FAIL、`mcp-test.mjs` 11 PASS / 0 FAIL、`e2e-features.mjs` 5 PASS / 0 FAIL。
+
+1.3.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,684,864 B | `4B70F685AC2A918CD6BA64EF32A8BCF44C01FB1CF3EF2B74DB5E7D2E39278FC0` |
+| `Lanterna_1.3.0_x64-setup.exe` | 1,460,731 B | `FF0DD5E3D50B5E48076859A31B9000BE42B50ECE8819FC92BA986F804036C678` |
+| `Lanterna-1.3.0-portable-win64.zip` | 1,740,040 B | `CA7AAAB7EB753A3A382EFE8A3715D56102E728D8F71A8AF7FDC9D3EB3898A0F3` |
+
+- 前端 `npm run build`：61 modules，主包 478.62 kB。
+- Rust 增量 release 约 1m 22s；NSIS 安装包 1.39 MiB。
+- 1.3 端到端：`e2e-1.3.mjs` 25 PASS / 0 FAIL、`e2e-1.0.mjs` 47 PASS / 0 FAIL、`e2e-1.2.mjs` 23 PASS / 0 FAIL、`mcp-test.mjs` 11 PASS / 0 FAIL、`e2e-features.mjs` 5 PASS / 0 FAIL。
+
 ## 五 安装烟测
 
 ```powershell
@@ -115,6 +138,31 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
 - 安装版 E2E 47 PASS / 0 FAIL；安装版 MCP 11 PASS / 0 FAIL。
 - 卸载 `uninstall.exe /S` 退出码 0；安装目录删除；HKCU Uninstall 残留 0。
 - 记录：`review-1.0/install-smoke.txt`、`installed-e2e-1.0.txt`、`installed-mcp.txt`。
+
+1.2.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
+.\Lanterna_1.2.0_x64-setup.exe /S "/D=$install"
+```
+
+- 退出码 0；覆盖升级，安装目录仍为 `review-1.0\install-smoke`。
+- `lanterna.exe` 3,680,768 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.2.0`，ProductName `Lanterna`。
+- 安装版 exe SHA-256 `BA5FF8CF6B1D733B801ADB22951A494D9D0AB237AA25EE306D15C4585F869F48`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版烟测：1.2 23 PASS、1.0 回归 47 PASS、MCP 11 PASS、激光笔 5 PASS，全部 0 FAIL。
+
+1.3.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke-1.3'
+.\Lanterna_1.3.0_x64-setup.exe /S "/D=$install"
+```
+
+- 退出码 0；全新目录安装。
+- `lanterna.exe` 3,684,864 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- 安装版 exe SHA-256 `C88E6A95A84AB30DF28AD9AF8BFB7C5861ACB1442020EAABD9A6909E3E9AB386`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 1.3 烟测 25 PASS、1.0 回归 47 PASS、1.2 回归 23 PASS、MCP 11 PASS、激光笔 5 PASS，全部 0 FAIL。
 
 ## 六 便携包
 
@@ -206,4 +254,6 @@ node scripts/perf-100-deep.mjs
 - 表格正文填充用 `panel` 令牌；未注册令牌会落成 `000000`，PowerPoint 里变黑。
 - 普通 pptx 只按文本重建；导入时必须弹出降级清单，不能宣称格式还原。
 
-*小方工作室 · Lanterna 1.0 · Papyra 办公套件 ｜ 2026-11-28*
+*小方工作室 · Lanterna 1.3 · Papyra 办公套件 ｜ 2026-11-28*
+
+

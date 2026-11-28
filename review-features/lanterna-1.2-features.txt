@@ -1,0 +1,25 @@
+Lanterna 1.2 功能烟测
+STEP ready
+PASS 4:3 画布尺寸为 960×720 — 960×720
+PASS 画布节点同步为 960×720 — 960×720
+PASS 切 4:3 时内容按宽度等比缩放 — x=82.5 w=795 font=58.5
+PASS 顶部显示当前尺寸 — 赤陶 · 960×720
+PASS 对象旋转 30° 写入状态 — 30
+PASS 选中框跟随旋转且不再显示缩放柄 — rotate(30deg) handles=0
+PASS 右对齐按当前画布宽度落位 — x=160 width=960 w=800
+PASS 置于底层把对象排到第一位 — el-mx0idyr0-5y8v
+PASS 置于顶层把对象排到最后 — el-mx0idyr0-5y8v
+PASS 页码开关写入演示
+PASS 页脚写入演示 — 小方工作室 · Lanterna 1.2
+PASS 导出 4:3 .pptx — 22425 B
+PASS pptx 页面尺寸为 4:3 — 12191695×9143771 <p:sldSz cx="12191695" cy="9143771"/>
+PASS pptx 写入页脚
+PASS pptx 写入页码
+PASS pptx 写入旋转 — rot="1800000"
+PASS 讲义 PDF 已导出 — 129566 B
+PASS 2 页/张讲义共 2 页 — pages=2
+PASS 讲义纸型为 A4 横向 — 841.91998×594.95996 pt
+PASS 重开保留 4:3 — 960×720
+PASS 重开保留页码与页脚
+PASS 重开保留对象旋转 — 30
+PASS 控制台无错误

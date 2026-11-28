@@ -2,14 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { CanvasStage } from "./components/CanvasStage";
+import { FindPanel } from "./components/FindPanel";
 import { Inspector } from "./components/Inspector";
 import { Present } from "./components/Present";
 import { Thumbnails } from "./components/Thumbnails";
 import { Welcome } from "./components/Welcome";
 import type { Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "./lib/model";
 import { THEMES, cloneDeck, cloneSlide, freshDeck, layoutSlide, themeOf, uid } from "./lib/model";
-import { buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
+import { buildHandoutHtml, buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
 import { deckToPptx, pptxToDeck } from "./lib/pptx";
+import { findMatches, replaceAll, replaceMatch, resizeTable } from "./lib/search";
+import type { SearchOptions, TextMatch } from "./lib/search";
 import {
   closePresenter, exportPdf, loadRecent, pickExport, pickFolder, pickImage, pickPptx, pickSavePptx, readBytes,
   remember, titleFromPath, writeBytes, writeText,
@@ -49,6 +52,7 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     export: <><path d="M8 12V3M5 6l3-3 3 3" /><path d="M3 10v3h10v-3" /></>,
     plus: <><path d="M8 3v10M3 8h10" /></>,
     notes: <><path d="M3 4h10M3 8h10M3 12h6" /></>,
+    search: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4" /></>,
     close: <><path d="m4 4 8 8M12 4 4 12" /></>,
   };
   return (
@@ -83,6 +87,15 @@ function joinPath(folder: string, file: string): string {
   return `${folder.replace(/[\\/]+$/, "")}\\${file}`;
 }
 
+function probeImage(src: string): Promise<{ width: number; height: number }> {
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => resolve({ width: image.naturalWidth || 1, height: image.naturalHeight || 1 });
+    image.onerror = () => resolve({ width: 1, height: 1 });
+    image.src = src;
+  });
+}
+
 export default function App() {
   const [screen, setScreen] = useState<Screen>("welcome");
   const [deck, setDeck] = useState<Deck>(() => freshDeck());
@@ -94,6 +107,7 @@ export default function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recents, setRecents] = useState<Recent[]>(() => loadRecent());
   const [notesOpen, setNotesOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [menu, setMenu] = useState<string | null>(null);
@@ -268,6 +282,11 @@ export default function App() {
         return;
       }
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); redo(); return; }
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") {
+        event.preventDefault();
+        if (screen === "editor") setFindOpen(true);
+        return;
+      }
       if (event.key === "F5") {
         event.preventDefault();
         if (screen === "editor") setPresent({ start: event.shiftKey ? index : 0 });
@@ -277,7 +296,7 @@ export default function App() {
       if (event.key === "Delete" || event.key === "Backspace") {
         if (selectedId) { event.preventDefault(); deleteSelected(); }
       }
-      if (event.key === "Escape") { setSelectedId(null); setEditingId(null); setMenu(null); }
+      if (event.key === "Escape") { setSelectedId(null); setEditingId(null); setMenu(null); setFindOpen(false); }
       if (event.key === "t" || event.key === "T") { event.preventDefault(); addText(); }
       if (selectedId && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
@@ -305,6 +324,64 @@ export default function App() {
   const patchSlide = (patch: Partial<Slide>, _commit = true) => {
     if (Object.keys(patch).length === 0 || !slide) return;
     updateSlide((current) => ({ ...current, ...patch }), `slide:${slide.id}:${Object.keys(patch).join(",")}`);
+  };
+
+  const patchDeck = (patch: Partial<Deck>, key = "deck") => {
+    if (Object.keys(patch).length === 0) return;
+    updateDeck((current) => ({ ...current, ...patch }), `${key}:${Object.keys(patch).join(",")}`);
+  };
+
+  const setAspect = (width: number, height = 720) => {
+    if (width === deckRef.current.width && height === deckRef.current.height) return;
+    pushHistory("aspect");
+    updateDeck((current) => {
+      const scaleX = width / current.width;
+      return {
+        ...current, width, height,
+        slides: current.slides.map((item) => ({
+          ...item,
+          elements: item.elements.map((element) => ({
+            ...element,
+            x: Math.round(element.x * scaleX * 10) / 10,
+            w: Math.round(element.w * scaleX * 10) / 10,
+            ...(element.fontSize ? { fontSize: Math.round(element.fontSize * scaleX * 10) / 10 } : {}),
+          })),
+        })),
+      };
+    });
+    setSelectedId(null); setEditingId(null);
+  };
+
+  const alignSelected = (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => {
+    if (!selected) return;
+    pushHistory("align");
+    updateSlide((current) => ({
+      ...current,
+      elements: current.elements.map((element) => {
+        if (element.id !== selected.id) return element;
+        const width = deckRef.current.width;
+        const height = deckRef.current.height;
+        if (where === "left") return { ...element, x: 0 };
+        if (where === "centerH") return { ...element, x: Math.round((width - element.w) / 2) };
+        if (where === "right") return { ...element, x: Math.round(width - element.w) };
+        if (where === "top") return { ...element, y: 0 };
+        if (where === "middle") return { ...element, y: Math.round((height - element.h) / 2) };
+        return { ...element, y: Math.round(height - element.h) };
+      }),
+    }));
+  };
+
+  const layerSelectedTo = (edge: "front" | "back") => {
+    if (!selected) return;
+    pushHistory("layer-edge");
+    updateSlide((current) => {
+      const elements = [...current.elements];
+      const at = elements.findIndex((element) => element.id === selected.id);
+      if (at < 0) return current;
+      const [item] = elements.splice(at, 1);
+      if (edge === "front") elements.push(item); else elements.unshift(item);
+      return { ...current, elements };
+    });
   };
 
   const deleteSelected = () => {
@@ -374,8 +451,11 @@ export default function App() {
 
   const addImagePath = async (file: string, x = 320, y = 190, w = 640, h = 360) => {
     const bytes = await readBytes(file);
+    const src = bytesDataUrl(bytes, imageMime(file));
+    const natural = await probeImage(src);
     const element: SlideElement = {
-      id: uid("el"), type: "image", x, y, w, h, src: bytesDataUrl(bytes, imageMime(file)),
+      id: uid("el"), type: "image", x, y, w, h, src,
+      naturalW: natural.width, naturalH: natural.height,
     };
     pushHistory("add-image");
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
@@ -395,19 +475,79 @@ export default function App() {
     let w = maxW, h = maxW / ratio;
     if (h > maxH) { h = maxH; w = h * ratio; }
     if (replaceId) {
-      patchElement(replaceId, { src, w: Math.round(w), h: Math.round(h) }, true);
+      patchElement(replaceId, { src, w: Math.round(w), h: Math.round(h), naturalW: probe.naturalWidth || undefined, naturalH: probe.naturalHeight || undefined }, true);
     } else {
       pushHistory("add-image");
-      const element: SlideElement = { id: uid("el"), type: "image", x: Math.round((1280 - w) / 2), y: Math.round((720 - h) / 2), w: Math.round(w), h: Math.round(h), src };
+      const element: SlideElement = { id: uid("el"), type: "image", x: Math.round((deckRef.current.width - w) / 2), y: Math.round((deckRef.current.height - h) / 2), w: Math.round(w), h: Math.round(h), src, naturalW: probe.naturalWidth || undefined, naturalH: probe.naturalHeight || undefined };
       updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
       setSelectedId(element.id);
     }
     setMenu(null);
   };
 
+  const fitImage = (id: string, fit: "stretch" | "cover") => {
+    patchElement(id, { fit }, true);
+  };
+
+  const cropImage = async (id: string, ratio: "16:9" | "4:3" | "1:1" | "source") => {
+    const element = slide?.elements.find((item) => item.id === id);
+    if (!element?.src) return;
+    let naturalW = element.naturalW ?? 0;
+    let naturalH = element.naturalH ?? 0;
+    if (!naturalW || !naturalH) {
+      const size = await probeImage(element.src);
+      naturalW = size.width;
+      naturalH = size.height;
+    }
+    const target = ratio === "source" ? naturalW / naturalH : ratio === "16:9" ? 16 / 9 : ratio === "4:3" ? 4 / 3 : 1;
+    const maxW = Math.max(80, deckRef.current.width - 80);
+    const maxH = Math.max(80, deckRef.current.height - 80);
+    let w = element.w;
+    let h = w / target;
+    if (h > maxH) { h = maxH; w = h * target; }
+    if (w > maxW) { w = maxW; h = w / target; }
+    w = Math.round(w);
+    h = Math.round(h);
+    const cx = element.x + element.w / 2;
+    const cy = element.y + element.h / 2;
+    const x = Math.max(0, Math.min(deckRef.current.width - w, Math.round(cx - w / 2)));
+    const y = Math.max(0, Math.min(deckRef.current.height - h, Math.round(cy - h / 2)));
+    patchElement(id, { x, y, w, h, fit: "cover", naturalW, naturalH }, true);
+  };
+
+  const resizeTableElement = (id: string, action: "row+" | "row-" | "col+" | "col-") => {
+    const element = slide?.elements.find((item) => item.id === id);
+    if (!element?.rows) return;
+    patchElement(id, { rows: resizeTable(element.rows, action) }, true);
+  };
+
+  const searchDeck = (query: string, options: SearchOptions = {}) => findMatches(deckRef.current, query, options);
+
+  const replaceAllInDeck = (query: string, replacement: string, options: SearchOptions = {}) => {
+    const hits = findMatches(deckRef.current, query, options);
+    if (!hits.length) return 0;
+    pushHistory("replace-all");
+    const result = replaceAll(deckRef.current, query, replacement, options);
+    updateDeck(() => result.deck);
+    notify(`已替换 ${result.count} 处`);
+    return result.count;
+  };
+
+  const replaceOneInDeck = (match: TextMatch, replacement: string) => {
+    pushHistory("replace-one");
+    updateDeck((current) => replaceMatch(current, match, replacement));
+    notify("已替换当前一处");
+  };
+
+  const goToMatch = (atSlide: number, elementId: string | null) => {
+    setIndex(Math.max(0, Math.min(atSlide, deckRef.current.slides.length - 1)));
+    setSelectedId(elementId);
+    setEditingId(null);
+  };
+
   const addSlide = () => {
     pushHistory("add-slide");
-    const next = layoutSlide(slide?.layout === "blank" ? "content" : "content", deck.theme);
+    const next = layoutSlide("content", deck.theme, deck.width);
     const at = index + 1;
     updateDeck((current) => ({ ...current, slides: [...current.slides.slice(0, at), next, ...current.slides.slice(at)] }));
     setIndex(at); setSelectedId(null);
@@ -443,7 +583,7 @@ export default function App() {
 
   const applyLayout = (layout: LayoutKind) => {
     pushHistory("layout");
-    const fresh = layoutSlide(layout, deck.theme);
+    const fresh = layoutSlide(layout, deck.theme, deck.width);
     updateSlide((current) => ({ ...current, layout, elements: fresh.elements }));
     setSelectedId(null);
     setMenu(null);
@@ -473,6 +613,17 @@ export default function App() {
       await exportPdf(html, target);
       notify(includeNotes ? "PDF（含备注）已导出" : "PDF 已导出");
     } catch (error) { notify(`PDF 导出失败：${String(error)}`, "error"); }
+    finally { setBusy(null); }
+  };
+
+  const exportHandout = async (perSheet: 2 | 4 | 6) => {
+    const target = await pickExport(`${deck.title}-讲义-${perSheet}页`, "pdf", "PDF");
+    if (!target) return;
+    setBusy({ label: "正在排版讲义", detail: `${perSheet} 页一张，A4 横向` });
+    try {
+      await exportPdf(buildHandoutHtml(deckRef.current, perSheet), target);
+      notify(`讲义 PDF 已导出（${perSheet} 页/张）`);
+    } catch (error) { notify(`讲义导出失败：${String(error)}`, "error"); }
     finally { setBusy(null); }
   };
 
@@ -561,9 +712,9 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.0.0",
+      version: "1.3.0",
       getState: () => ({
-        screen, path, dirty, index, selectedId, presenting: !!present,
+        screen, path, dirty, index, selectedId, presenting: !!present, findOpen,
         deck: JSON.parse(JSON.stringify(deckRef.current)),
         canUndo: past.current.length, canRedo: future.current.length,
         slideCount: deckRef.current.slides.length,
@@ -580,9 +731,25 @@ export default function App() {
       addImageFile: (file: string, x?: number, y?: number, w?: number, h?: number) => addImagePath(file, x, y, w, h),
       addSlide, duplicateSlide, deleteSlide,
       setText: (id: string, text: string) => patchElement(id, { text }),
+      patch: (id: string, patch: Partial<SlideElement>) => patchElement(id, patch),
       setAnimation: (id: string, kind: "fade" | "fly" | "zoom" | "none", delay = 0, duration = 350) =>
         patchElement(id, { animation: kind === "none" ? undefined : { kind, delay, duration, order: 0 } }),
       setTitle: (title: string) => updateDeck((current) => ({ ...current, title }), "title"),
+      setAspect: (width: number, height = 720) => setAspect(width, height),
+      setRotation: (id: string, degrees: number) => patchElement(id, { rotation: Math.max(-180, Math.min(180, degrees)) }),
+      setBox: (id: string, box: { x?: number; y?: number; w?: number; h?: number }) => patchElement(id, box),
+      setTextStyle: (id: string, style: { italic?: boolean; underline?: boolean; strike?: boolean }) => patchElement(id, style),
+      setImageFit: (id: string, fit: "stretch" | "cover") => fitImage(id, fit),
+      cropImage: (id: string, ratio: "16:9" | "4:3" | "1:1" | "source") => cropImage(id, ratio),
+      resizeTable: (id: string, action: "row+" | "row-" | "col+" | "col-") => resizeTableElement(id, action),
+      search: (query: string, options?: SearchOptions) => searchDeck(query, options),
+      replaceAll: (query: string, replacement: string, options?: SearchOptions) => replaceAllInDeck(query, replacement, options),
+      replaceMatch: (match: TextMatch, replacement: string) => replaceOneInDeck(match, replacement),
+      openFind: (open = true) => setFindOpen(open),
+      goTo: (at: number, elementId: string | null = null) => goToMatch(at, elementId),
+      setChrome: (patch: { showSlideNumber?: boolean; footer?: string }) => patchDeck(patch, "chrome"),
+      align: (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => alignSelected(where),
+      layerEdge: (edge: "front" | "back") => layerSelectedTo(edge),
       setBackground: (color?: string) => patchSlide({ background: color }),
       setNotes: (text: string) => patchSlide({ notes: text }),
       setTransition: (transition: TransitionKind) => patchSlide({ transition }),
@@ -598,6 +765,7 @@ export default function App() {
       },
       exportPptx: (file: string) => deckToPptx(deckRef.current).then((bytes) => writeBytes(file, bytes)),
       exportPdf: (file: string, notes = false) => exportPdf(buildPdfHtml(deckRef.current, notes), file),
+      exportHandout: (file: string, perSheet: 2 | 4 | 6 = 4) => exportPdf(buildHandoutHtml(deckRef.current, perSheet), file),
       exportHtml: (file: string) => writeText(file, buildPlaybackHtml(deckRef.current)),
       exportPng: async (folder: string) => {
         const value = deckRef.current;
@@ -613,7 +781,7 @@ export default function App() {
         setRecents(next);
       },
     };
-  }, [screen, path, dirty, index, selectedId, present, deck, historyTick]);
+  }, [screen, path, dirty, index, selectedId, present, deck, historyTick, findOpen]);
 
   if (present && deck.slides[present.start]) {
     return <Present deck={deck} start={present.start} presenterLabel={presenterLabel} onClose={endPresent} onShowPresenter={openPresenterView} />;
@@ -707,6 +875,7 @@ export default function App() {
           </div>
         </div>
         <div className="topbar-right">
+          <button className="tb-icon" title="查找 Ctrl+F" onClick={(event) => { event.stopPropagation(); setFindOpen(true); }}><Icon name="search" /></button>
           <button className="tb-icon" title="备注" onClick={(event) => { event.stopPropagation(); setNotesOpen((value) => !value); }}><Icon name="notes" /></button>
           <div className="menu-wrap">
             <button className="tb-action" title="导出" onClick={(event) => { event.stopPropagation(); setMenu(menu === "export" ? null : "export"); }}><Icon name="export" />导出</button>
@@ -715,6 +884,9 @@ export default function App() {
                 <button onClick={() => { setMenu(null); void exportPptx(); }}><b>.pptx</b><span>标准演示文稿</span></button>
                 <button onClick={() => { setMenu(null); void exportPresentationPdf(false); }}><b>.pdf</b><span>幻灯片 PDF</span></button>
                 <button onClick={() => { setMenu(null); void exportPresentationPdf(true); }}><b>.pdf</b><span>含备注 PDF</span></button>
+                <button onClick={() => { setMenu(null); void exportHandout(2); }}><b>.pdf</b><span>讲义 · 2 页/张</span></button>
+                <button onClick={() => { setMenu(null); void exportHandout(4); }}><b>.pdf</b><span>讲义 · 4 页/张</span></button>
+                <button onClick={() => { setMenu(null); void exportHandout(6); }}><b>.pdf</b><span>讲义 · 6 页/张</span></button>
                 <button onClick={() => { setMenu(null); void exportPngs(); }}><b>.png</b><span>逐页 PNG</span></button>
                 <button onClick={() => { setMenu(null); void exportHtml(); }}><b>.html</b><span>自包含放映包</span></button>
               </div>
@@ -737,7 +909,7 @@ export default function App() {
             <span className="stage-theme">{theme.name} · {deck.width}×{deck.height}</span>
           </div>
           <CanvasStage
-            deck={deck} slide={slide} selectedId={selectedId} editingId={editingId}
+            deck={deck} slide={slide} pageNumber={index + 1} totalPages={deck.slides.length} selectedId={selectedId} editingId={editingId}
             onSelect={(id) => { setSelectedId(id); if (id) setEditingId(null); }}
             onEdit={setEditingId}
             onBeforeChange={() => pushHistory("canvas")}
@@ -754,10 +926,21 @@ export default function App() {
         <Inspector
           deck={deck} slide={slide} selected={selected}
           onPatchElement={patchElement} onPatchSlide={patchSlide}
+          onPatchDeck={patchDeck} onAspect={setAspect} onAlign={alignSelected} onLayerEdge={layerSelectedTo}
           onDelete={deleteSelected} onDuplicate={duplicateSelected} onLayer={layerSelected}
           onTheme={applyTheme} onLayout={applyLayout} onReplaceImage={() => selected && void insertImage(selected.id)}
+          onCropImage={cropImage} onFitImage={fitImage} onResizeTable={resizeTableElement}
         />
       </div>
+      {findOpen && (
+        <FindPanel
+          deck={deck}
+          onClose={() => setFindOpen(false)}
+          onGo={goToMatch}
+          onReplaceAll={replaceAllInDeck}
+          onReplaceMatch={replaceOneInDeck}
+        />
+      )}
 
       <footer className="statusbar">
         <span>{deck.slides.length} 页 · 第 {index + 1} 页</span>
@@ -781,3 +964,4 @@ function BusyOverlay({ busy }: { busy: NonNullable<Busy> }) {
     </div>
   );
 }
+

@@ -18,6 +18,7 @@ export type ShapeKind = "rect" | "roundRect" | "ellipse" | "triangle" | "arrow" 
 export type AnimKind = "fade" | "fly" | "zoom";
 export type TransitionKind = "fade" | "push" | "wipe" | "reveal" | "none";
 export type LayoutKind = "title" | "content" | "two" | "image" | "blank";
+export type ImageFit = "stretch" | "cover";
 
 export type Animation = { kind: AnimKind; delay: number; duration: number; order: number };
 
@@ -31,6 +32,9 @@ export type SlideElement = {
   text?: string;
   fontSize?: number;
   fontWeight?: number;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
   lineHeight?: number;
   color?: string;
   align?: "left" | "center" | "right";
@@ -40,8 +44,12 @@ export type SlideElement = {
   strokeWidth?: number;
   shape?: ShapeKind;
   src?: string;
+  naturalW?: number;
+  naturalH?: number;
+  fit?: ImageFit;
   rows?: string[][];
   placeholder?: string;
+  rotation?: number;
   animation?: Animation;
 };
 
@@ -60,6 +68,8 @@ export type Deck = {
   theme: ThemeId;
   width: number;
   height: number;
+  showSlideNumber?: boolean;
+  footer?: string;
   slides: Slide[];
 };
 
@@ -101,6 +111,8 @@ export const freshDeck = (title = "未命名演示"): Deck => ({
   theme: "ember",
   width: 1280,
   height: 720,
+  showSlideNumber: false,
+  footer: "",
   slides: [
     layoutSlide("title", "ember"),
     layoutSlide("content", "ember"),
@@ -108,7 +120,7 @@ export const freshDeck = (title = "未命名演示"): Deck => ({
   ],
 });
 
-export function layoutSlide(kind: LayoutKind, themeId: ThemeId = "ember"): Slide {
+export function layoutSlide(kind: LayoutKind, themeId: ThemeId = "ember", width = 1280): Slide {
   const theme = THEMES.find((item) => item.id === themeId) ?? THEMES[0];
   const base: Slide = {
     id: uid("slide"), layout: kind, transition: "fade", notes: "",
@@ -157,6 +169,15 @@ export function layoutSlide(kind: LayoutKind, themeId: ThemeId = "ember"): Slide
     ];
   } else {
     base.elements = [];
+  }
+  if (width !== 1280) {
+    const scaleX = width / 1280;
+    base.elements = base.elements.map((element) => ({
+      ...element,
+      x: Math.round(element.x * scaleX),
+      w: Math.round(element.w * scaleX),
+      ...(element.fontSize ? { fontSize: Math.round(element.fontSize * scaleX * 10) / 10 } : {}),
+    }));
   }
   return base;
 }

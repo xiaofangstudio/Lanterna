@@ -10,6 +10,8 @@ type Guide = { axis: "x" | "y"; value: number };
 type Props = {
   deck: Deck;
   slide: Slide;
+  pageNumber: number;
+  totalPages: number;
   selectedId: string | null;
   editingId: string | null;
   onSelect: (id: string | null) => void;
@@ -22,7 +24,7 @@ type Props = {
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 type Handle = (typeof HANDLES)[number];
 
-export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEdit, onBeforeChange, onElements, onZoom }: Props) {
+export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, editingId, onSelect, onEdit, onBeforeChange, onElements, onZoom }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(0.6);
@@ -42,7 +44,7 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
       const width = box.clientWidth - 64;
       const height = box.clientHeight - 56;
       if (!width || !height) return;
-      const fit = Math.min(width / 1280, height / 720, 1.25);
+      const fit = Math.min(width / deck.width, height / deck.height, 1.25);
       setScale(Math.max(0.18, fit));
       onZoom(fit);
     };
@@ -51,25 +53,27 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
     observer.observe(box);
     window.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [onZoom]);
+  }, [onZoom, deck.width, deck.height]);
 
-  useEffect(() => {
+  const draw = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    drawSlide(ctx, slide, theme);
-  }, [slide, theme, deck]);
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    drawSlide(ctx, slide, theme, {
+      width: deck.width, height: deck.height, pageNumber, totalPages,
+      showSlideNumber: deck.showSlideNumber, footer: deck.footer,
+    });
+  };
 
   useEffect(() => {
-    const redraw = () => {
-      const canvas = canvasRef.current;
-      const ctx = canvas?.getContext("2d");
-      if (canvas && ctx) drawSlide(ctx, slide, theme);
-    };
+    draw();
+  }, [slide, theme, deck, pageNumber, totalPages]);
+
+  useEffect(() => {
+    const redraw = () => draw();
     window.addEventListener("lanterna:image", redraw);
     return () => window.removeEventListener("lanterna:image", redraw);
-  }, [slide, theme]);
+  }, [slide, theme, deck, pageNumber, totalPages]);
 
   useEffect(() => {
     if (editing) {
@@ -115,8 +119,8 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
     const threshold = 7 / scale;
     const xs = [x, x + element.w / 2, x + element.w];
     const ys = [y, y + element.h / 2, y + element.h];
-    const targetsX = [0, 640, 1280];
-    const targetsY = [0, 360, 720];
+    const targetsX = [0, deck.width / 2, deck.width];
+    const targetsY = [0, deck.height / 2, deck.height];
     for (const other of slide.elements) {
       if (other.id === element.id) continue;
       targetsX.push(other.x, other.x + other.w / 2, other.x + other.w);
@@ -222,11 +226,11 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
 
   return (
     <div className="canvas-area" ref={boxRef}>
-      <div className="canvas-shell" style={{ width: 1280 * scale, height: 720 * scale }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div className="canvas-shell" style={{ width: deck.width * scale, height: deck.height * scale }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
         <canvas
           ref={canvasRef}
-          width={1280}
-          height={720}
+          width={deck.width}
+          height={deck.height}
           className="slide-canvas"
           onPointerDown={onPointerDown}
           onDoubleClick={(event) => {
@@ -243,12 +247,16 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
         ))}
         {selected && !editing && (
           <div
-            className="selection-box"
-            style={{ left: selected.x * scale, top: selected.y * scale, width: selected.w * scale, height: selected.h * scale }}
+            className={`selection-box${selected.rotation ? " rotated" : ""}`}
+            style={{
+              left: selected.x * scale, top: selected.y * scale, width: selected.w * scale, height: selected.h * scale,
+              transform: selected.rotation ? `rotate(${selected.rotation}deg)` : undefined,
+            }}
           >
-            {HANDLES.map((handle) => (
+            {!selected.rotation && HANDLES.map((handle) => (
               <span key={handle} data-dir={handle} className="resize-handle" style={handleStyle(handle)} onPointerDown={(event) => startResize(handle, event)} />
             ))}
+            {!!selected.rotation && <span className="rotate-badge">{Math.round(selected.rotation)}°</span>}
           </div>
         )}
         {editing && (
@@ -264,8 +272,11 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
             style={{
               left: editing.x * scale, top: editing.y * scale, width: Math.max(120, editing.w * scale), height: Math.max(48, editing.h * scale),
               fontSize: (editing.fontSize ?? 28) * scale, fontWeight: editing.fontWeight ?? 400,
+              fontStyle: editing.italic ? "italic" : "normal",
+              textDecoration: [editing.underline ? "underline" : "", editing.strike ? "line-through" : ""].filter(Boolean).join(" ") || "none",
               color: resolveColor(editing.color, theme), fontFamily: theme.font, textAlign: editing.align ?? "left",
               lineHeight: editing.lineHeight ?? 1.32, padding: `${6 * scale}px`,
+              transform: editing.rotation ? `rotate(${editing.rotation}deg)` : undefined,
             }}
           />
         )}

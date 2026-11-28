@@ -64,7 +64,7 @@ function drawText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: T
   const size = element.fontSize ?? 28;
   const weight = element.fontWeight ?? 400;
   const lineHeight = size * (element.lineHeight ?? 1.32);
-  ctx.font = `${weight} ${size}px ${theme.font}`;
+  ctx.font = `${element.italic ? "italic " : ""}${weight} ${size}px ${theme.font}`;
   ctx.fillStyle = resolveColor(element.color, theme);
   ctx.textBaseline = "alphabetic";
   const lines = wrapText(ctx, text, Math.max(20, element.w - 8));
@@ -78,6 +78,26 @@ function drawText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: T
     if (element.align === "right") x = element.x + element.w - 4;
     ctx.textAlign = element.align === "center" ? "center" : element.align === "right" ? "right" : "left";
     ctx.fillText(line, x, y);
+    if ((element.underline || element.strike) && line.trim()) {
+      const width = ctx.measureText(line).width;
+      const left = ctx.textAlign === "center" ? x - width / 2 : ctx.textAlign === "right" ? x - width : x;
+      ctx.save();
+      ctx.strokeStyle = ctx.fillStyle;
+      ctx.lineWidth = Math.max(1, size * 0.045);
+      if (element.strike) {
+        ctx.beginPath();
+        ctx.moveTo(left, y - size * 0.34);
+        ctx.lineTo(left + width, y - size * 0.34);
+        ctx.stroke();
+      }
+      if (element.underline) {
+        ctx.beginPath();
+        ctx.moveTo(left, y + Math.max(2, size * 0.08));
+        ctx.lineTo(left + width, y + Math.max(2, size * 0.08));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     y += lineHeight;
   }
 }
@@ -173,7 +193,24 @@ function drawImage(ctx: CanvasRenderingContext2D, element: SlideElement) {
   }
   const cached = imageCache.get(element.src);
   if (cached?.complete && cached.naturalWidth > 0) {
-    ctx.drawImage(cached, element.x, element.y, element.w, element.h);
+    if (element.fit === "cover" && element.w > 0 && element.h > 0) {
+      const sourceRatio = cached.naturalWidth / cached.naturalHeight;
+      const targetRatio = element.w / element.h;
+      let sx = 0;
+      let sy = 0;
+      let sw = cached.naturalWidth;
+      let sh = cached.naturalHeight;
+      if (sourceRatio > targetRatio) {
+        sw = cached.naturalHeight * targetRatio;
+        sx = (cached.naturalWidth - sw) / 2;
+      } else {
+        sh = cached.naturalWidth / targetRatio;
+        sy = (cached.naturalHeight - sh) / 2;
+      }
+      ctx.drawImage(cached, sx, sy, sw, sh, element.x, element.y, element.w, element.h);
+    } else {
+      ctx.drawImage(cached, element.x, element.y, element.w, element.h);
+    }
     return;
   }
   if (!pending.has(element.src)) {
@@ -193,6 +230,12 @@ export type DrawOptions = {
   visibleCount?: number;
   animId?: string;
   animProgress?: number;
+  width?: number;
+  height?: number;
+  pageNumber?: number;
+  totalPages?: number;
+  showSlideNumber?: boolean;
+  footer?: string;
 };
 
 function drawElement(ctx: CanvasRenderingContext2D, element: SlideElement, theme: Theme, options: DrawOptions) {
@@ -209,14 +252,15 @@ function drawElement(ctx: CanvasRenderingContext2D, element: SlideElement, theme
   }
   ctx.save();
   ctx.globalAlpha = alpha;
-  if (dx || dy || scale !== 1 || alpha < 1) {
-    const cx = element.x + element.w / 2;
-    const cy = element.y + element.h / 2;
+  const cx = element.x + element.w / 2;
+  const cy = element.y + element.h / 2;
+  const rotation = element.rotation ?? 0;
+  if (dx || dy || scale !== 1 || rotation) {
     ctx.translate(cx + dx, cy + dy);
+    if (rotation) ctx.rotate((rotation * Math.PI) / 180);
     ctx.scale(scale, scale);
     ctx.translate(-cx, -cy);
-    const shifted = { ...element, x: element.x, y: element.y };
-    drawRaw(ctx, shifted, theme);
+    drawRaw(ctx, element, theme);
   } else {
     drawRaw(ctx, element, theme);
   }
@@ -232,9 +276,30 @@ function drawRaw(ctx: CanvasRenderingContext2D, element: SlideElement, theme: Th
   else if (element.type === "table") drawTable(ctx, element, theme);
 }
 
+function drawChrome(ctx: CanvasRenderingContext2D, theme: Theme, options: DrawOptions) {
+  const width = options.width ?? 1280;
+  const height = options.height ?? 720;
+  if (!options.footer && !options.showSlideNumber) return;
+  ctx.save();
+  ctx.globalAlpha = 0.72;
+  ctx.fillStyle = theme.muted;
+  ctx.font = `400 14px ${theme.font}`;
+  ctx.textBaseline = "alphabetic";
+  if (options.footer) {
+    ctx.textAlign = "left";
+    ctx.fillText(options.footer, 40, height - 26, Math.max(80, width * 0.55));
+  }
+  if (options.showSlideNumber && options.pageNumber) {
+    ctx.textAlign = "right";
+    const label = options.totalPages ? `${options.pageNumber} / ${options.totalPages}` : String(options.pageNumber);
+    ctx.fillText(label, width - 40, height - 26);
+  }
+  ctx.restore();
+}
+
 export function drawSlide(ctx: CanvasRenderingContext2D, slide: Slide, theme: Theme, options: DrawOptions = {}) {
-  const width = 1280;
-  const height = 720;
+  const width = options.width ?? 1280;
+  const height = options.height ?? 720;
   ctx.save();
   ctx.clearRect(0, 0, width, height);
   ctx.fillStyle = resolveColor(slide.background ?? theme.bg, theme);
@@ -244,6 +309,7 @@ export function drawSlide(ctx: CanvasRenderingContext2D, slide: Slide, theme: Th
     if (index >= limit) return;
     drawElement(ctx, element, theme, options);
   });
+  drawChrome(ctx, theme, options);
   ctx.restore();
 }
 
@@ -252,7 +318,15 @@ export function drawDeckSlide(deck: Deck, index: number, canvas: HTMLCanvasEleme
   if (!ctx) return;
   const slide = deck.slides[index];
   if (!slide) return;
-  drawSlide(ctx, slide, themeOf(deck), options);
+  drawSlide(ctx, slide, themeOf(deck), {
+    ...options,
+    width: deck.width,
+    height: deck.height,
+    pageNumber: options.pageNumber ?? index + 1,
+    totalPages: options.totalPages ?? deck.slides.length,
+    showSlideNumber: options.showSlideNumber ?? deck.showSlideNumber,
+    footer: options.footer ?? deck.footer,
+  });
 }
 
 export function slideDataUrl(deck: Deck, index: number, scale = 1): string {
@@ -261,14 +335,33 @@ export function slideDataUrl(deck: Deck, index: number, scale = 1): string {
   canvas.height = Math.round(deck.height * scale);
   const ctx = canvas.getContext("2d")!;
   ctx.scale(scale, scale);
-  drawSlide(ctx, deck.slides[index], themeOf(deck));
+  drawSlide(ctx, deck.slides[index], themeOf(deck), {
+    width: deck.width,
+    height: deck.height,
+    pageNumber: index + 1,
+    totalPages: deck.slides.length,
+    showSlideNumber: deck.showSlideNumber,
+    footer: deck.footer,
+  });
   return canvas.toDataURL("image/png");
 }
 
 export function elementAt(slide: Slide, x: number, y: number): SlideElement | null {
   for (let index = slide.elements.length - 1; index >= 0; index -= 1) {
     const element = slide.elements[index];
-    if (x >= element.x && x <= element.x + element.w && y >= element.y && y <= element.y + element.h) {
+    let px = x;
+    let py = y;
+    const rotation = element.rotation ?? 0;
+    if (rotation) {
+      const cx = element.x + element.w / 2;
+      const cy = element.y + element.h / 2;
+      const radians = (-rotation * Math.PI) / 180;
+      const dx = x - cx;
+      const dy = y - cy;
+      px = cx + dx * Math.cos(radians) - dy * Math.sin(radians);
+      py = cy + dx * Math.sin(radians) + dy * Math.cos(radians);
+    }
+    if (px >= element.x && px <= element.x + element.w && py >= element.y && py <= element.y + element.h) {
       return element;
     }
   }
@@ -284,6 +377,15 @@ export function nextAnimated(slide: Slide, current: number): number {
     }
   }
   return slide.elements.length;
+}
+
+/** 按 animation.order 升序排列出现动画；顺序相同则按图层先后。 */
+export function orderedAnimated(slide: Slide): SlideElement[] {
+  return slide.elements
+    .map((element, index) => ({ element, index }))
+    .filter((item) => !!item.element.animation)
+    .sort((a, b) => (a.element.animation?.order ?? 0) - (b.element.animation?.order ?? 0) || a.index - b.index)
+    .map((item) => item.element);
 }
 
 export function htmlEscape(value: string): string {

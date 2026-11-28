@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import type { AnimKind, Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "../lib/model";
+import type { AnimKind, Deck, ImageFit, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "../lib/model";
 import { THEMES } from "../lib/model";
+import { orderedAnimated } from "../lib/render";
+import { tableSize } from "../lib/search";
 
 type Props = {
   deck: Deck;
@@ -8,12 +10,19 @@ type Props = {
   selected: SlideElement | null;
   onPatchElement: (id: string, patch: Partial<SlideElement>, commit?: boolean) => void;
   onPatchSlide: (patch: Partial<Slide>, commit?: boolean) => void;
+  onPatchDeck: (patch: Partial<Deck>, key?: string) => void;
+  onAspect: (width: number, height?: number) => void;
+  onAlign: (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => void;
+  onLayerEdge: (edge: "front" | "back") => void;
   onDelete: () => void;
   onDuplicate: () => void;
   onLayer: (direction: -1 | 1) => void;
   onTheme: (theme: ThemeId) => void;
   onLayout: (layout: LayoutKind) => void;
   onReplaceImage: () => void;
+  onCropImage: (id: string, ratio: "16:9" | "4:3" | "1:1" | "source") => void;
+  onFitImage: (id: string, fit: ImageFit) => void;
+  onResizeTable: (id: string, action: "row+" | "row-" | "col+" | "col-") => void;
 };
 
 const TRANSITIONS: { id: TransitionKind; label: string }[] = [
@@ -72,8 +81,16 @@ function NumberField({ label, value, onChange, step = 1, min }: { label: string;
   );
 }
 
-export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage }: Props) {
+export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide, onPatchDeck, onAspect, onAlign, onLayerEdge, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage, onCropImage, onFitImage, onResizeTable }: Props) {
   const animation = selected?.animation;
+  const animated = orderedAnimated(slide);
+  const animRank = selected && animation ? animated.findIndex((element) => element.id === selected.id) + 1 : 0;
+  const moveAnimation = (edge: "first" | "last") => {
+    if (!selected || !animation) return;
+    const orders = animated.map((element) => element.animation?.order ?? 0);
+    const order = edge === "first" ? Math.min(...orders, 0) - 1 : Math.max(...orders, 0) + 1;
+    onPatchElement(selected.id, { animation: { ...animation, order } }, true);
+  };
   return (
     <aside className="inspector">
       <div className="inspector-head">
@@ -96,6 +113,20 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
             </section>
             <section className="inspector-section">
               <h4>页面</h4>
+              <label className="field"><span>画布比例</span>
+                <div className="aspect-row">
+                  <button className={deck.width === 960 ? "active" : ""} onClick={() => onAspect(960, 720)}>4:3</button>
+                  <button className={deck.width === 1280 ? "active" : ""} onClick={() => onAspect(1280, 720)}>16:9</button>
+                </div>
+              </label>
+              <label className="field"><span>幻灯片编号</span>
+                <button className={`toggle-mini${deck.showSlideNumber ? " active" : ""}`} onClick={() => onPatchDeck({ showSlideNumber: !deck.showSlideNumber })}>
+                  {deck.showSlideNumber ? "显示" : "隐藏"}
+                </button>
+              </label>
+              <label className="field"><span>页脚</span>
+                <input className="footer-input" value={deck.footer ?? ""} placeholder="例如：小方工作室 · 2026" onChange={(event) => onPatchDeck({ footer: event.target.value })} />
+              </label>
               <label className="field"><span>背景</span>
                 <div className="color-row">
                   <input type="color" value={slide.background ?? "#ffffff"} onChange={(event) => onPatchSlide({ background: event.target.value }, false)} onBlur={() => onPatchSlide({}, true)} />
@@ -159,13 +190,32 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
                   </div>
                 )}
                 <ColorField label="文字颜色" value={selected.color} onChange={(value) => onPatchElement(selected.id, { color: value }, true)} />
+                {"fontSize" in selected && (
+                  <div className="field-row style-row">
+                    <button className={`style-toggle${selected.italic ? " active" : ""}`} title="斜体" onClick={() => onPatchElement(selected.id, { italic: !selected.italic }, true)}><i>I</i></button>
+                    <button className={`style-toggle${selected.underline ? " active" : ""}`} title="下划线" onClick={() => onPatchElement(selected.id, { underline: !selected.underline }, true)}><u>U</u></button>
+                    <button className={`style-toggle${selected.strike ? " active" : ""}`} title="删除线" onClick={() => onPatchElement(selected.id, { strike: !selected.strike }, true)}><s>S</s></button>
+                    <span className="style-note">斜体 / 下划线 / 删除线</span>
+                  </div>
+                )}
               </section>
             )}
             {(selected.type === "shape" || selected.type === "table") && (
               <section className="inspector-section">
                 <h4>{selected.type === "shape" ? "形状" : "表格"}</h4>
                 {selected.type === "table" && (
-                  <textarea className="text-input mono" rows={5} value={(selected.rows ?? []).map((row) => row.join("\t")).join("\n")} onChange={(event) => onPatchElement(selected.id, { rows: event.target.value.split("\n").map((line) => line.split("\t")) }, false)} onBlur={() => onPatchElement(selected.id, {}, true)} />
+                  <>
+                    <textarea className="text-input mono" rows={5} value={(selected.rows ?? []).map((row) => row.join("\t")).join("\n")} onChange={(event) => onPatchElement(selected.id, { rows: event.target.value.split("\n").map((line) => line.split("\t")) }, false)} onBlur={() => onPatchElement(selected.id, {}, true)} />
+                    <div className="table-size-row">
+                      <span>{tableSize(selected.rows ?? []).rows} 行 · {tableSize(selected.rows ?? []).cols} 列</span>
+                      <div className="table-tools">
+                        <button onClick={() => onResizeTable(selected.id, "row+")}>+行</button>
+                        <button onClick={() => onResizeTable(selected.id, "row-")}>−行</button>
+                        <button onClick={() => onResizeTable(selected.id, "col+")}>+列</button>
+                        <button onClick={() => onResizeTable(selected.id, "col-")}>−列</button>
+                      </div>
+                    </div>
+                  </>
                 )}
                 <ColorField label="填充" value={selected.fill} onChange={(value) => onPatchElement(selected.id, { fill: value }, true)} />
                 {"stroke" in selected && <ColorField label="描边" value={selected.stroke} onChange={(value) => onPatchElement(selected.id, { stroke: value }, true)} />}
@@ -176,6 +226,17 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
               <section className="inspector-section">
                 <h4>图片</h4>
                 <button className="block-button" onClick={onReplaceImage}>替换图片</button>
+                <div className="fit-row">
+                  <button className={selected.fit === "cover" ? "active" : ""} onClick={() => onFitImage(selected.id, "cover")}>填充框</button>
+                  <button className={!selected.fit || selected.fit === "stretch" ? "active" : ""} onClick={() => onFitImage(selected.id, "stretch")}>拉伸</button>
+                </div>
+                <div className="crop-grid">
+                  <button onClick={() => onCropImage(selected.id, "16:9")}>裁 16:9</button>
+                  <button onClick={() => onCropImage(selected.id, "4:3")}>裁 4:3</button>
+                  <button onClick={() => onCropImage(selected.id, "1:1")}>裁 1:1</button>
+                  <button onClick={() => onCropImage(selected.id, "source")}>原图比例</button>
+                </div>
+                <p className="hint">填充框会居中裁掉多余部分；拉伸会把整张图压进框内。{selected.naturalW ? ` 源图 ${selected.naturalW}×${selected.naturalH}` : ""}</p>
               </section>
             )}
             <section className="inspector-section">
@@ -188,9 +249,24 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
                 <NumberField label="宽" value={selected.w} min={8} onChange={(value) => onPatchElement(selected.id, { w: value }, true)} />
                 <NumberField label="高" value={selected.h} min={8} onChange={(value) => onPatchElement(selected.id, { h: value }, true)} />
               </div>
+              <div className="field-row rotation-row">
+                <NumberField label="旋转°" value={selected.rotation ?? 0} step={15} min={-180} onChange={(value) => onPatchElement(selected.id, { rotation: Math.max(-180, Math.min(180, value)) }, true)} />
+                <button className="ghost-mini" onClick={() => onPatchElement(selected.id, { rotation: ((selected.rotation ?? 0) - 90 + 540) % 360 - 180 }, true)}>左转 90°</button>
+                <button className="ghost-mini" onClick={() => onPatchElement(selected.id, { rotation: ((selected.rotation ?? 0) + 90 + 540) % 360 - 180 }, true)}>右转 90°</button>
+              </div>
+              <div className="align-grid">
+                <button onClick={() => onAlign("left")}>左对齐</button>
+                <button onClick={() => onAlign("centerH")}>水平居中</button>
+                <button onClick={() => onAlign("right")}>右对齐</button>
+                <button onClick={() => onAlign("top")}>顶对齐</button>
+                <button onClick={() => onAlign("middle")}>垂直居中</button>
+                <button onClick={() => onAlign("bottom")}>底对齐</button>
+              </div>
               <div className="layer-row">
+                <button onClick={() => onLayerEdge("back")}>置于底层</button>
                 <button onClick={() => onLayer(-1)}>下移一层</button>
                 <button onClick={() => onLayer(1)}>上移一层</button>
+                <button onClick={() => onLayerEdge("front")}>置于顶层</button>
               </div>
             </section>
             <section className="inspector-section">
@@ -204,10 +280,18 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
                 </select>
               </label>
               {animation && (
-                <div className="field-row">
-                  <NumberField label="延迟 ms" value={animation.delay} min={0} step={50} onChange={(value) => onPatchElement(selected.id, { animation: { ...animation, delay: value } }, true)} />
-                  <NumberField label="时长 ms" value={animation.duration} min={100} step={50} onChange={(value) => onPatchElement(selected.id, { animation: { ...animation, duration: value } }, true)} />
-                </div>
+                <>
+                  <div className="field-row">
+                    <NumberField label="延迟 ms" value={animation.delay} min={0} step={50} onChange={(value) => onPatchElement(selected.id, { animation: { ...animation, delay: value } }, true)} />
+                    <NumberField label="时长 ms" value={animation.duration} min={100} step={50} onChange={(value) => onPatchElement(selected.id, { animation: { ...animation, duration: value } }, true)} />
+                  </div>
+                  <div className="layer-row">
+                    <button onClick={() => moveAnimation("first")}>排到最前</button>
+                    <button onClick={() => moveAnimation("last")}>排到最后</button>
+                    <span className="animation-rank">{animRank} / {animated.length}</span>
+                  </div>
+                  <p className="hint">出现顺序在这里调整，放映时按这个顺序逐个触发。</p>
+                </>
               )}
             </section>
           </>

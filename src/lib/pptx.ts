@@ -4,9 +4,7 @@ import type { Deck, Slide, SlideElement } from "./model";
 import { freshDeck, layoutSlide, themeOf, uid } from "./model";
 import { resolveColor } from "./render";
 
-const PX = 13.333 / 1280;
 const PT = 0.75;
-
 const color = (value: string | undefined, deck: Deck, fallback = "000000") => {
   const resolved = resolveColor(value, themeOf(deck));
   if (resolved === "transparent" || resolved === "none") return fallback;
@@ -22,10 +20,31 @@ const shapeName = (shape: SlideElement["shape"]): string => {
   return "rect";
 };
 
+const textDecor = (element: SlideElement) => ({
+  italic: element.italic === true,
+  ...(element.underline ? { underline: { style: "sng" as const } } : {}),
+  ...(element.strike ? { strike: "sngStrike" as const } : {}),
+});
+
+const imageSizing = (element: SlideElement, box: { w: number; h: number }) => {
+  if (element.fit !== "cover" || !element.naturalW || !element.naturalH) return {};
+  const sourceRatio = element.naturalW / element.naturalH;
+  const targetRatio = box.w / box.h;
+  if (Math.abs(sourceRatio - targetRatio) < 0.005) return {};
+  if (sourceRatio > targetRatio) {
+    const width = box.w * targetRatio / sourceRatio;
+    return { sizing: { type: "crop" as const, x: (box.w - width) / 2, y: 0, w: width, h: box.h } };
+  }
+  const height = box.h * sourceRatio / targetRatio;
+  return { sizing: { type: "crop" as const, x: 0, y: (box.h - height) / 2, w: box.w, h: height } };
+};
+
 export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
   const pptx = new PptxGenJS();
   const ratio = deck.height / deck.width;
-  pptx.defineLayout({ name: "LANTERNA", width: 13.333, height: 13.333 * ratio });
+  const px = 13.333 / deck.width;
+  const pageH = 13.333 * ratio;
+  pptx.defineLayout({ name: "LANTERNA", width: 13.333, height: pageH });
   pptx.layout = "LANTERNA";
   pptx.author = "小方工作室 Lanterna";
   pptx.company = "小方工作室";
@@ -33,34 +52,38 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
   pptx.title = deck.title;
   const theme = themeOf(deck);
 
-  for (const slide of deck.slides) {
+  for (const [slideIndex, slide] of deck.slides.entries()) {
     const target = pptx.addSlide();
     target.background = { color: color(slide.background ?? theme.bg, deck, "FFFFFF") };
     for (const element of slide.elements) {
-      const box = { x: element.x * PX, y: element.y * PX, w: element.w * PX, h: element.h * PX };
+      const box = { x: element.x * px, y: element.y * px, w: element.w * px, h: element.h * px };
+      const rotate = element.rotation ? { rotate: element.rotation } : {};
       if (element.type === "shape") {
         const shape = shapeName(element.shape);
         target.addShape(shape as never, {
           ...box,
+          ...rotate,
           fill: { color: color(element.fill ?? "FFFFFF", deck, "FFFFFF"), transparency: 0 },
           line: { color: color(element.stroke ?? element.fill, deck, "CCCCCC"), width: Math.max(0.5, (element.strokeWidth ?? 0) * PT) },
         });
         if (element.text) {
           target.addText(element.text, {
-            ...box, margin: 0, fontSize: (element.fontSize ?? 24) * PT, color: color(element.color ?? "text", deck),
+            ...box, ...rotate, margin: 0, fontSize: (element.fontSize ?? 24) * PT, color: color(element.color ?? "text", deck),
             bold: (element.fontWeight ?? 400) >= 600, fontFace: theme.font, valign: "middle", align: element.align ?? "left",
-            fit: "shrink",
+            ...textDecor(element), fit: "shrink",
           });
         }
       } else if (element.type === "text") {
         target.addText(element.text ?? "", {
-          ...box, margin: 0, fontSize: (element.fontSize ?? 28) * PT,
+          ...box, ...rotate, margin: 0, fontSize: (element.fontSize ?? 28) * PT,
           color: color(element.color ?? "text", deck), bold: (element.fontWeight ?? 400) >= 600,
           fontFace: theme.font, align: element.align ?? "left", valign: element.valign ?? "top",
-          lineSpacingMultiple: element.lineHeight ?? 1.18, fit: "shrink", breakLine: false,
+          ...textDecor(element), lineSpacingMultiple: element.lineHeight ?? 1.18, fit: "shrink", breakLine: false,
         });
       } else if (element.type === "image" && element.src) {
-        target.addImage({ data: element.src, ...box });
+        target.addImage({
+          data: element.src, ...box, ...rotate, ...imageSizing(element, box),
+        });
       } else if (element.type === "table") {
         const rows = element.rows ?? [["表头 1", "表头 2"], ["内容", "内容"]];
         target.addTable(rows.map((row, rowIndex) => row.map((value) => ({
@@ -75,6 +98,19 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
           border: { type: "solid", color: color("muted", deck, "D7D2CC"), pt: 0.75 },
         });
       }
+    }
+    if (deck.showSlideNumber) {
+      target.addText(`${slideIndex + 1} / ${deck.slides.length}`, {
+        x: 13.333 - 1.45, y: pageH - 0.48, w: 1.0, h: 0.28, margin: 0, fontSize: 10,
+        color: color("muted", deck, "888888"), fontFace: theme.font, align: "right", valign: "middle",
+      });
+    }
+    if (deck.footer) {
+      target.addText(deck.footer, {
+        x: 0.38, y: pageH - 0.48, w: 10.0, h: 0.28, margin: 0, fontSize: 10,
+        color: color("muted", deck, "888888"), fontFace: theme.font, align: "left", valign: "middle",
+        fit: "shrink",
+      });
     }
   }
 
@@ -181,12 +217,18 @@ function normalizeDeck(deck: Deck): Deck {
     theme: deck.theme || "ember",
     width: deck.width || 1280,
     height: deck.height || 720,
+    showSlideNumber: deck.showSlideNumber ?? false,
+    footer: deck.footer ?? "",
     slides: (deck.slides ?? []).map((slide) => ({
       ...slide,
       id: slide.id || uid("slide"),
       transition: slide.transition ?? "fade",
       notes: slide.notes ?? "",
-      elements: (slide.elements ?? []).map((element) => ({ ...element, id: element.id || uid("el") })),
+      elements: (slide.elements ?? []).map((element) => ({
+        ...element,
+        id: element.id || uid("el"),
+        rotation: Number.isFinite(element.rotation) ? element.rotation : undefined,
+      })),
     })),
   };
 }
