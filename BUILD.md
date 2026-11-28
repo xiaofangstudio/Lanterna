@@ -91,9 +91,9 @@ npx tauri build
 
 | 产物 | 大小 | SHA-256 |
 | --- | --- | --- |
-| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,677,696 B | `C94EE9E97C9C6EECAE682920AB1C28ADA88AF55B7DA5D4029E539B65E555DE9E` |
-| `Lanterna_1.0.0_x64-setup.exe` | 1,452,876 B | `9C466712A62844FE5658FA0370D486F7713F054CC67DE7F101ADCB5D781AFA60` |
-| `Lanterna-1.0.0-portable-win64.zip` | 1,731,955 B | `C7935ADFCF179E9C5AB8EF888675C73BFDFF3B3A24479429E086B5A14D003DA3` |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,677,696 B | `D0F4657FB5EB74AE3AEE9F92F373FF16C289C7653B8FF38FB93E9E8FDDCC7E19` |
+| `Lanterna_1.0.0_x64-setup.exe` | 1,454,637 B | `9CB5118EBBDD32726B5804D925DD2260111A6C9A822D2A7CB83113DE9CD40055` |
+| `Lanterna-1.0.0-portable-win64.zip` | 1,732,238 B | `E5C8AFE540C789691624E05DD4A4780B2D96799EE6B1A3D829B285D053232A3A` |
 
 - 全新 release 编译 3m 16s；本轮讲者窗口修复后的增量 release 约 1m。
 - NSIS 安装包 1.39 MiB。
@@ -111,7 +111,7 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke'
 - 退出码 0。
 - 安装内容 `lanterna.exe` 3,677,696 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
 - FileVersion / ProductVersion `1.0.0`，ProductName `Lanterna`，Company `fangstudio`。
-- 安装版 exe SHA-256 `2E98B3448D0725B01A8F55F0979BB8186B5450D966E991F96A972D1137374B92`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 exe SHA-256 `55B7CD88F8F3CE62007FF1A313BCDC53176972B5C458B3C4CA26AEF9249B332E`（NSIS 写 bundle 信息后与发布件不同，属正常）。
 - 安装版 E2E 47 PASS / 0 FAIL；安装版 MCP 11 PASS / 0 FAIL。
 - 卸载 `uninstall.exe /S` 退出码 0；安装目录删除；HKCU Uninstall 残留 0。
 - 记录：`review-1.0/install-smoke.txt`、`installed-e2e-1.0.txt`、`installed-mcp.txt`。
@@ -168,8 +168,22 @@ $pres.Close(); $ppt.Quit()
 | MCP dev | 11 PASS / 0 FAIL |
 | MCP 安装版 | 11 PASS / 0 FAIL |
 | 讲者窗口关闭后重开 | 4 PASS / 0 FAIL，页码与备注恢复 |
+| 性能烟测（30 页） | 9 PASS / 0 FAIL，拖动 p95 6.2ms、最大 12.1ms、长任务 0 |
 | PowerPoint | 4 页，打开与导出正常 |
 | 控制台错误 | 0 |
+
+### 性能验收
+
+```powershell
+$env:LANTERNA_CDP='http://127.0.0.1:9477'
+$env:LANTERNA_PERF_PAGES='30'
+node scripts/perf-1.0.mjs
+```
+
+- 结果：9 PASS / 0 FAIL，记录 `review-1.0/perf-1.0.txt`。
+- 30 页 deck 连续拖动：p95 帧间隔 6.2ms、最大 12.1ms、长任务 0。
+- 缩略图 `480×270`，只重绘内容变化的页。
+- 停止编辑 4 秒后自动保存，9 秒观察窗口内没有 `.busy-overlay`，没有保存 toast，`dirty=false`。
 
 截图文件：
 

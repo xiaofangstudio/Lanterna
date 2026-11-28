@@ -1,15 +1,20 @@
 import { useEffect, useRef } from "react";
-import type { Deck } from "../lib/model";
+import type { Deck, Slide, Theme } from "../lib/model";
 import { themeOf } from "../lib/model";
 import { drawSlide } from "../lib/render";
 
-function Thumb({ deck, index }: { deck: Deck; index: number }) {
+const THUMB_SCALE = 0.375;
+
+function Thumb({ slide, theme }: { slide: Slide; theme: Theme }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = ref.current?.getContext("2d");
-    if (ctx) drawSlide(ctx, deck.slides[index], themeOf(deck));
-  }, [deck, index]);
-  return <canvas ref={ref} width={1280} height={720} className="thumb-canvas" />;
+    if (!ctx) return;
+    ctx.setTransform(THUMB_SCALE, 0, 0, THUMB_SCALE, 0, 0);
+    drawSlide(ctx, slide, theme);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  }, [slide, theme]);
+  return <canvas ref={ref} width={1280 * THUMB_SCALE} height={720 * THUMB_SCALE} className="thumb-canvas" />;
 }
 
 type Props = {
@@ -23,6 +28,7 @@ type Props = {
 };
 
 export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicate, onDelete }: Props) {
+  const theme = themeOf(deck);
   return (
     <aside className="thumb-rail">
       <div className="rail-head">
@@ -45,7 +51,7 @@ export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicat
             onClick={() => onSelect(slideIndex)}
           >
             <span className="thumb-index">{String(slideIndex + 1).padStart(2, "0")}</span>
-            <Thumb deck={deck} index={slideIndex} />
+            <Thumb slide={slide} theme={theme} />
             <div className="thumb-actions" onClick={(event) => event.stopPropagation()}>
               <button title="复制" onClick={() => onDuplicate(slideIndex)}>⧉</button>
               <button title="删除" onClick={() => onDelete(slideIndex)}>×</button>

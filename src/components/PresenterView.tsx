@@ -5,18 +5,23 @@ import { themeOf } from "../lib/model";
 import { drawSlide } from "../lib/render";
 import type { PresenterPayload } from "../lib/presenter";
 
+const MINI_SCALE = 0.375;
+
 function MiniSlide({ deck, index }: { deck: Deck; index: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const draw = () => {
       const ctx = ref.current?.getContext("2d");
-      if (ctx && deck.slides[index]) drawSlide(ctx, deck.slides[index], themeOf(deck));
+      if (!ctx || !deck.slides[index]) return;
+      ctx.setTransform(MINI_SCALE, 0, 0, MINI_SCALE, 0, 0);
+      drawSlide(ctx, deck.slides[index], themeOf(deck));
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
     };
     draw();
     window.addEventListener("lanterna:image", draw);
     return () => window.removeEventListener("lanterna:image", draw);
   }, [deck, index]);
-  return <canvas ref={ref} width={1280} height={720} className="pv-canvas" />;
+  return <canvas ref={ref} width={1280 * MINI_SCALE} height={720 * MINI_SCALE} className="pv-canvas" />;
 }
 
 export function PresenterView() {

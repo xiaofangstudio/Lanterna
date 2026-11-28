@@ -168,21 +168,23 @@ export default function App() {
     setRecents(remember(deckValue.title, filePath, deckValue.slides.length, deckValue.theme));
   };
 
-  const savePptxTo = useCallback(async (filePath: string) => {
+  const savePptxTo = useCallback(async (filePath: string, options?: { silent?: boolean }) => {
     const target = /\.pptx$/i.test(filePath) ? filePath : `${filePath}.pptx`;
-    setBusy({ label: "正在写入 .pptx", detail: "保留标准格式，附加 Lanterna 原生数据" });
+    const silent = options?.silent === true;
+    const snapshot = deckRef.current;
+    if (!silent) setBusy({ label: "正在写入 .pptx", detail: "保留标准格式，附加 Lanterna 原生数据" });
     try {
-      const bytes = await deckToPptx(deckRef.current);
+      const bytes = await deckToPptx(snapshot);
       await writeBytes(target, bytes);
       setPath(target);
-      setDirty(false);
-      rememberCurrent(deckRef.current, target);
-      notify(`已保存 ${Math.round(bytes.length / 1024)} KB`);
+      if (deckRef.current === snapshot) setDirty(false);
+      rememberCurrent(snapshot, target);
+      if (!silent) notify(`已保存 ${Math.round(bytes.length / 1024)} KB`);
       return true;
     } catch (error) {
-      notify(`保存失败：${String(error)}`, "error");
+      if (!silent) notify(`保存失败：${String(error)}`, "error");
       return false;
-    } finally { setBusy(null); }
+    } finally { if (!silent) setBusy(null); }
   }, []);
 
   const save = async (): Promise<boolean> => {
@@ -236,8 +238,16 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== "editor" || !path || !dirty || present || busy) return;
-    const timer = window.setTimeout(() => { void savePptxTo(path); }, 2800);
-    return () => window.clearTimeout(timer);
+    let idle: number | undefined;
+    const timer = window.setTimeout(() => {
+      const run = () => { void savePptxTo(path, { silent: true }); };
+      if ("requestIdleCallback" in window) idle = window.requestIdleCallback(run, { timeout: 1500 });
+      else run();
+    }, 4000);
+    return () => {
+      window.clearTimeout(timer);
+      if (idle !== undefined) window.cancelIdleCallback(idle);
+    };
   }, [deck, dirty, path, screen, present, busy, savePptxTo]);
 
   useEffect(() => {

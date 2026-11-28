@@ -1,0 +1,11 @@
+Lanterna 1.0 性能烟测 · PASS 9 / FAIL 0
+{"frames":259,"avg":6.100772200772223,"p95":6.2000000000116415,"max":12.10000000000582,"longTasks":0,"thumbs":30,"thumbWidth":480}
+PASS 拖动分布在各页时 p95 帧间隔 ≤ 12ms · 6.2ms
+PASS 拖动最大帧间隔 ≤ 35ms · 12.1ms
+PASS 长任务 ≤ 2 个 · 0
+PASS 缩略图以 480×270 渲染 · 480px
+PASS 缩略图数量与页数一致 · 30
+PASS 手动保存成功 · 94000 B
+PASS 自动保存不弹阻塞遮罩
+PASS 自动保存完成后 dirty=false · D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\perf-autosave.pptx
+PASS 自动保存不弹提示

@@ -28,6 +28,8 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
   const [scale, setScale] = useState(0.6);
   const [guides, setGuides] = useState<Guide[]>([]);
   const dragRef = useRef<{ mode: "move" | Handle; startX: number; startY: number; element: SlideElement; origin: { x: number; y: number; w: number; h: number } } | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const pendingRef = useRef<SlideElement[] | null>(null);
   const [draft, setDraft] = useState("");
   const theme = themeOf(deck);
   const selected = slide.elements.find((element) => element.id === selectedId) ?? null;
@@ -79,6 +81,31 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
     }
   }, [editing?.id]);
 
+  useEffect(() => () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+  }, []);
+
+  const queueElements = (elements: SlideElement[]) => {
+    pendingRef.current = elements;
+    if (frameRef.current !== null) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = null;
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      if (pending) onElements(pending);
+    });
+  };
+
+  const flushElements = () => {
+    if (frameRef.current !== null) {
+      cancelAnimationFrame(frameRef.current);
+      frameRef.current = null;
+    }
+    const pending = pendingRef.current;
+    pendingRef.current = null;
+    if (pending) onElements(pending);
+  };
+
   const point = (event: ReactPointerEvent) => {
     const rect = canvasRef.current!.getBoundingClientRect();
     return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
@@ -121,6 +148,7 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
     const hit = elementAt(slide, x, y);
     if (!hit) { onSelect(null); return; }
     onSelect(hit.id);
+    flushElements();
     onBeforeChange();
     dragRef.current = { mode: "move", startX: x, startY: y, element: hit, origin: { x: hit.x, y: hit.y, w: hit.w, h: hit.h } };
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
@@ -140,10 +168,13 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
         if (Math.abs(dx) > Math.abs(dy)) ny = drag.origin.y; else nx = drag.origin.x;
       }
       const snapped = snap(drag.element, nx, ny);
-      setGuides(snapped.guides);
+      setGuides((current) => {
+        if (current.length === snapped.guides.length && current.every((guide, index) => guide.axis === snapped.guides[index].axis && guide.value === snapped.guides[index].value)) return current;
+        return snapped.guides;
+      });
       next = { ...drag.element, x: Math.round(snapped.x), y: Math.round(snapped.y) };
     } else {
-      setGuides([]);
+      setGuides((current) => (current.length ? [] : current));
       const origin = drag.origin;
       let nx = origin.x;
       let ny = origin.y;
@@ -155,11 +186,12 @@ export function CanvasStage({ deck, slide, selectedId, editingId, onSelect, onEd
       if (drag.mode.includes("n")) { nh = Math.max(24, origin.h - dy); ny = origin.y + origin.h - nh; }
       next = { ...drag.element, x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
     }
-    onElements(slide.elements.map((item) => (item.id === drag.element.id ? next : item)));
+    queueElements(slide.elements.map((item) => (item.id === drag.element.id ? next : item)));
   };
 
   const onUp = () => {
     dragRef.current = null;
+    flushElements();
     setGuides([]);
   };
 

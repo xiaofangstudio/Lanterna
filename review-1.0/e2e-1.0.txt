@@ -27,7 +27,7 @@ PASS 原生部件可解析 · 3 页
 PASS 拖动改变位置 · 240,250 → 268,250
 PASS 缩放改变尺寸 · 840×300 → 876×324
 PASS 新建幻灯片 · 4 页
-PASS 导出 pptx · 25671 B
+PASS 导出 pptx · 25656 B
 PASS 导出 PDF · 137807 B
 PASS 导出 HTML · 261224 B
 PASS 导出 PNG 张数 · 4 张
