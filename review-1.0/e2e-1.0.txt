@@ -1,5 +1,5 @@
 Lanterna 1.0 E2E · PASS 47 / FAIL 0
-PASS 版本为 1.3.0 · 1.3.0
+PASS 版本为 1.6.0 · 1.6.0
 PASS 欢迎页六套模板 · 6 套
 PASS 欢迎页截图 · 1360×860
 PASS 新建演示三页 · 3 页
@@ -10,7 +10,7 @@ PASS 切换午夜主题 · midnight
 PASS 切换日出主题 · sunrise
 PASS 插入文字/形状/表格 · ["text","shape","table","before"]
 PASS 元素计数增加 3 · 3 → 6
-PASS 保存原生 pptx · 22922 B
+PASS 保存原生 pptx · 23027 B
 PASS 保存后脏标记清除 · false
 PASS 重开保留页数 · 3 页
 PASS 重开保留主题 · ember
@@ -27,7 +27,7 @@ PASS 原生部件可解析 · 3 页
 PASS 拖动改变位置 · 240,250 → 268,250
 PASS 缩放改变尺寸 · 840×300 → 876×324
 PASS 新建幻灯片 · 4 页
-PASS 导出 pptx · 25688 B
+PASS 导出 pptx · 25790 B
 PASS 导出 PDF · 137826 B
 PASS 导出 HTML · 261224 B
 PASS 导出 PNG 张数 · 4 张

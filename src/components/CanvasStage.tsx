@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, PointerEvent as ReactPointerEvent } from "react";
+import type { CSSProperties, PointerEvent as ReactPointerEvent, MouseEvent as ReactMouseEvent } from "react";
 import type { Slide, SlideElement } from "../lib/model";
 import { themeOf } from "../lib/model";
 import { drawSlide, elementAt, resolveColor } from "../lib/render";
 import type { Deck } from "../lib/model";
+import type { AlignWhere, DistributeAxis } from "../lib/align";
 
 type Guide = { axis: "x" | "y"; value: number };
 
@@ -12,30 +13,48 @@ type Props = {
   slide: Slide;
   pageNumber: number;
   totalPages: number;
-  selectedId: string | null;
+  selectedIds: string[];
+  activeId: string | null;
   editingId: string | null;
-  onSelect: (id: string | null) => void;
+  onSelect: (ids: string[]) => void;
+  onToggle: (id: string) => void;
   onEdit: (id: string | null) => void;
   onBeforeChange: () => void;
   onElements: (elements: SlideElement[]) => void;
   onZoom: (zoom: number) => void;
+  onAlign: (where: AlignWhere) => void;
+  onDistribute: (axis: DistributeAxis) => void;
 };
 
 const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"] as const;
 type Handle = (typeof HANDLES)[number];
 
-export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, editingId, onSelect, onEdit, onBeforeChange, onElements, onZoom }: Props) {
+type DragState = {
+  mode: "move" | Handle;
+  startX: number;
+  startY: number;
+  active: SlideElement;
+  origins: { id: string; origin: { x: number; y: number; w: number; h: number } }[];
+};
+
+type Marquee = { startX: number; startY: number; curX: number; curY: number; active: boolean; additive: boolean };
+
+export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, activeId, editingId, onSelect, onToggle, onEdit, onBeforeChange, onElements, onZoom, onAlign, onDistribute }: Props) {
   const boxRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [scale, setScale] = useState(0.6);
   const [guides, setGuides] = useState<Guide[]>([]);
-  const dragRef = useRef<{ mode: "move" | Handle; startX: number; startY: number; element: SlideElement; origin: { x: number; y: number; w: number; h: number } } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const dragRef = useRef<DragState | null>(null);
+  const marqueeRef = useRef<Marquee>({ startX: 0, startY: 0, curX: 0, curY: 0, active: false, additive: false });
+  const [marquee, setMarquee] = useState<Marquee | null>(null);
   const frameRef = useRef<number | null>(null);
   const pendingRef = useRef<SlideElement[] | null>(null);
   const [draft, setDraft] = useState("");
   const theme = themeOf(deck);
-  const selected = slide.elements.find((element) => element.id === selectedId) ?? null;
+  const selected = slide.elements.find((element) => element.id === activeId) ?? null;
   const editing = slide.elements.find((element) => element.id === editingId) ?? null;
+  const selectedSet = new Set(selectedIds);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -89,6 +108,43 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
   }, []);
 
+  useEffect(() => {
+    if (!menu) return;
+    const close = (event: PointerEvent) => {
+      if ((event.target as HTMLElement).closest(".context-menu")) return;
+      setMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setMenu(null); };
+    window.addEventListener("pointerdown", close, true);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("pointerdown", close, true);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
+
+  const openContextMenu = (event: ReactMouseEvent) => {
+    event.preventDefault();
+    const { x, y } = point(event.clientX, event.clientY);
+    const hit = elementAt(slide, x, y);
+    let ids: string[];
+    if (hit) {
+      ids = selectedSet.has(hit.id) ? selectedIds : [hit.id];
+      if (!selectedSet.has(hit.id)) onSelect(ids);
+    } else {
+      ids = selectedIds;
+    }
+    if (!ids.length) { setMenu(null); return; }
+    const shell = boxRef.current?.getBoundingClientRect();
+    if (!shell) return;
+    const mx = Math.min(event.clientX - shell.left, shell.width - 216);
+    const my = Math.min(event.clientY - shell.top, shell.height - 260);
+    setMenu({ x: Math.max(8, mx), y: Math.max(8, my) });
+  };
+
+  const menuAlign = (where: AlignWhere) => { setMenu(null); onAlign(where); };
+  const menuDistribute = (axis: DistributeAxis) => { setMenu(null); onDistribute(axis); };
+
   const queueElements = (elements: SlideElement[]) => {
     pendingRef.current = elements;
     if (frameRef.current !== null) return;
@@ -110,9 +166,9 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
     if (pending) onElements(pending);
   };
 
-  const point = (event: ReactPointerEvent) => {
+  const point = (clientX: number, clientY: number) => {
     const rect = canvasRef.current!.getBoundingClientRect();
-    return { x: (event.clientX - rect.left) / scale, y: (event.clientY - rect.top) / scale };
+    return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
   };
 
   const snap = (element: SlideElement, x: number, y: number) => {
@@ -148,52 +204,98 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
 
   const onPointerDown = (event: ReactPointerEvent) => {
     if (event.button !== 0 || editingId) return;
-    const { x, y } = point(event);
+    const { x, y } = point(event.clientX, event.clientY);
     const hit = elementAt(slide, x, y);
-    if (!hit) { onSelect(null); return; }
-    onSelect(hit.id);
-    flushElements();
-    onBeforeChange();
-    dragRef.current = { mode: "move", startX: x, startY: y, element: hit, origin: { x: hit.x, y: hit.y, w: hit.w, h: hit.h } };
-    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    const modifier = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (hit) {
+      let nextIds: string[];
+      if (modifier) {
+        onToggle(hit.id);
+        nextIds = selectedSet.has(hit.id) ? selectedIds.filter((id) => id !== hit.id) : [...selectedIds, hit.id];
+      } else if (selectedSet.has(hit.id)) {
+        nextIds = selectedIds;
+      } else {
+        nextIds = [hit.id];
+        onSelect(nextIds);
+      }
+      flushElements();
+      onBeforeChange();
+      const origins = slide.elements
+        .filter((element) => nextIds.includes(element.id))
+        .map((element) => ({ id: element.id, origin: { x: element.x, y: element.y, w: element.w, h: element.h } }));
+      dragRef.current = { mode: "move", startX: x, startY: y, active: hit, origins };
+      (event.target as HTMLElement).setPointerCapture(event.pointerId);
+    } else {
+      if (!modifier) onSelect([]);
+      marqueeRef.current = { startX: x, startY: y, curX: x, curY: y, active: true, additive: modifier };
+      setMarquee({ ...marqueeRef.current });
+    }
   };
 
   const onMove = (event: ReactPointerEvent) => {
+    const marqueeState = marqueeRef.current;
+    if (marqueeState.active) {
+      const { x, y } = point(event.clientX, event.clientY);
+      marqueeState.curX = x;
+      marqueeState.curY = y;
+      setMarquee({ ...marqueeState });
+      return;
+    }
     const drag = dragRef.current;
     if (!drag) return;
-    const { x, y } = point(event);
+    const { x, y } = point(event.clientX, event.clientY);
     const dx = x - drag.startX;
     const dy = y - drag.startY;
-    let next: SlideElement;
     if (drag.mode === "move") {
-      let nx = drag.origin.x + dx;
-      let ny = drag.origin.y + dy;
+      const activeOrigin = drag.origins.find((item) => item.id === drag.active.id)?.origin ?? { x: drag.active.x, y: drag.active.y, w: drag.active.w, h: drag.active.h };
+      let nx = activeOrigin.x + dx;
+      let ny = activeOrigin.y + dy;
       if (event.shiftKey) {
-        if (Math.abs(dx) > Math.abs(dy)) ny = drag.origin.y; else nx = drag.origin.x;
+        if (Math.abs(dx) > Math.abs(dy)) ny = drag.active.y; else nx = drag.active.x;
       }
-      const snapped = snap(drag.element, nx, ny);
+      const snapped = snap(drag.active, nx, ny);
       setGuides((current) => {
         if (current.length === snapped.guides.length && current.every((guide, index) => guide.axis === snapped.guides[index].axis && guide.value === snapped.guides[index].value)) return current;
         return snapped.guides;
       });
-      next = { ...drag.element, x: Math.round(snapped.x), y: Math.round(snapped.y) };
-    } else {
-      setGuides((current) => (current.length ? [] : current));
-      const origin = drag.origin;
-      let nx = origin.x;
-      let ny = origin.y;
-      let nw = origin.w;
-      let nh = origin.h;
-      if (drag.mode.includes("e")) nw = Math.max(24, origin.w + dx);
-      if (drag.mode.includes("s")) nh = Math.max(24, origin.h + dy);
-      if (drag.mode.includes("w")) { nw = Math.max(24, origin.w - dx); nx = origin.x + origin.w - nw; }
-      if (drag.mode.includes("n")) { nh = Math.max(24, origin.h - dy); ny = origin.y + origin.h - nh; }
-      next = { ...drag.element, x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+      const deltaX = snapped.x - activeOrigin.x;
+      const deltaY = snapped.y - activeOrigin.y;
+      queueElements(slide.elements.map((item) => {
+        const origin = drag.origins.find((entry) => entry.id === item.id)?.origin;
+        if (!origin) return item;
+        return { ...item, x: Math.round(origin.x + deltaX), y: Math.round(origin.y + deltaY) };
+      }));
+      return;
     }
-    queueElements(slide.elements.map((item) => (item.id === drag.element.id ? next : item)));
+    setGuides((current) => (current.length ? [] : current));
+    const origin = drag.origins.find((item) => item.id === drag.active.id)?.origin ?? { x: drag.active.x, y: drag.active.y, w: drag.active.w, h: drag.active.h };
+    let nx = origin.x;
+    let ny = origin.y;
+    let nw = origin.w;
+    let nh = origin.h;
+    if (drag.mode.includes("e")) nw = Math.max(24, origin.w + dx);
+    if (drag.mode.includes("s")) nh = Math.max(24, origin.h + dy);
+    if (drag.mode.includes("w")) { nw = Math.max(24, origin.w - dx); nx = origin.x + origin.w - nw; }
+    if (drag.mode.includes("n")) { nh = Math.max(24, origin.h - dy); ny = origin.y + origin.h - nh; }
+    const next = { ...drag.active, x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+    queueElements(slide.elements.map((item) => (item.id === drag.active.id ? next : item)));
   };
 
   const onUp = () => {
+    const marqueeState = marqueeRef.current;
+    if (marqueeState.active) {
+      const left = Math.min(marqueeState.startX, marqueeState.curX);
+      const right = Math.max(marqueeState.startX, marqueeState.curX);
+      const top = Math.min(marqueeState.startY, marqueeState.curY);
+      const bottom = Math.max(marqueeState.startY, marqueeState.curY);
+      const hits = slide.elements
+        .filter((element) => element.x < right && element.x + element.w > left && element.y < bottom && element.y + element.h > top)
+        .map((element) => element.id);
+      const ids = marqueeState.additive ? [...new Set([...selectedIds, ...hits])] : hits;
+      onSelect(ids);
+      marqueeRef.current = { startX: 0, startY: 0, curX: 0, curY: 0, active: false, additive: false };
+      setMarquee(null);
+    }
     dragRef.current = null;
     flushElements();
     setGuides([]);
@@ -203,8 +305,8 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
     if (!selected) return;
     event.stopPropagation();
     onBeforeChange();
-    const { x, y } = point(event);
-    dragRef.current = { mode: handle, startX: x, startY: y, element: selected, origin: { x: selected.x, y: selected.y, w: selected.w, h: selected.h } };
+    const { x, y } = point(event.clientX, event.clientY);
+    dragRef.current = { mode: handle, startX: x, startY: y, active: selected, origins: [{ id: selected.id, origin: { x: selected.x, y: selected.y, w: selected.w, h: selected.h } }] };
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
   };
 
@@ -224,9 +326,16 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
     return { left: `calc(${hx * 100}% - 5px)`, top: `calc(${hy * 100}% - 5px)`, cursor };
   };
 
+  const marqueeRect = marquee ? {
+    left: Math.min(marquee.startX, marquee.curX) * scale,
+    top: Math.min(marquee.startY, marquee.curY) * scale,
+    width: Math.abs(marquee.curX - marquee.startX) * scale,
+    height: Math.abs(marquee.curY - marquee.startY) * scale,
+  } : null;
+
   return (
     <div className="canvas-area" ref={boxRef}>
-      <div className="canvas-shell" style={{ width: deck.width * scale, height: deck.height * scale }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <div className="canvas-shell" style={{ width: deck.width * scale, height: deck.height * scale }} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp} onContextMenu={openContextMenu}>
         <canvas
           ref={canvasRef}
           width={deck.width}
@@ -245,6 +354,15 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
             style={guide.axis === "x" ? { left: guide.value * scale } : { top: guide.value * scale }}
           />
         ))}
+        {slide.elements.filter((element) => selectedSet.has(element.id) && element.id !== activeId).map((element) => (
+          <div
+            key={element.id}
+            className="selection-box secondary"
+            style={{
+              left: element.x * scale, top: element.y * scale, width: element.w * scale, height: element.h * scale,
+            }}
+          />
+        ))}
         {selected && !editing && (
           <div
             className={`selection-box${selected.rotation ? " rotated" : ""}`}
@@ -257,6 +375,25 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedId, e
               <span key={handle} data-dir={handle} className="resize-handle" style={handleStyle(handle)} onPointerDown={(event) => startResize(handle, event)} />
             ))}
             {!!selected.rotation && <span className="rotate-badge">{Math.round(selected.rotation)}°</span>}
+          </div>
+        )}
+        {marqueeRect && marqueeRect.width > 2 && marqueeRect.height > 2 && (
+          <div className="marquee-box" style={marqueeRect} />
+        )}
+        {menu && (
+          <div className="context-menu" style={{ left: menu.x, top: menu.y }} onPointerDown={(event) => event.stopPropagation()}>
+            <div className="cm-group">
+              <button aria-label="左对齐" onClick={() => menuAlign("left")}>左对齐</button>
+              <button aria-label="水平居中" onClick={() => menuAlign("centerH")}>水平居中</button>
+              <button aria-label="右对齐" onClick={() => menuAlign("right")}>右对齐</button>
+              <button aria-label="顶端对齐" onClick={() => menuAlign("top")}>顶端对齐</button>
+              <button aria-label="垂直居中" onClick={() => menuAlign("middle")}>垂直居中</button>
+              <button aria-label="底端对齐" onClick={() => menuAlign("bottom")}>底端对齐</button>
+            </div>
+            <div className="cm-group">
+              <button aria-label="横向分布" disabled={selectedIds.length < 3} onClick={() => menuDistribute("h")}>横向分布</button>
+              <button aria-label="纵向分布" disabled={selectedIds.length < 3} onClick={() => menuDistribute("v")}>纵向分布</button>
+            </div>
           </div>
         )}
         {editing && (

@@ -1,0 +1,700 @@
+import { createHotContext as __vite__createHotContext } from "/@vite/client";import.meta.hot = __vite__createHotContext("/src/components/Welcome.tsx");import __vite__cjsImport0_react_jsxDevRuntime from "/node_modules/.vite/deps/react_jsx-dev-runtime.js?v=c16023e3"; const Fragment = __vite__cjsImport0_react_jsxDevRuntime["Fragment"]; const jsxDEV = __vite__cjsImport0_react_jsxDevRuntime["jsxDEV"];
+import * as RefreshRuntime from "/@react-refresh";
+const inWebWorker = typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope;
+let prevRefreshReg;
+let prevRefreshSig;
+if (import.meta.hot && !inWebWorker) {
+  if (!window.$RefreshReg$) {
+    throw new Error(
+      "@vitejs/plugin-react can't detect preamble. Something is wrong."
+    );
+  }
+  prevRefreshReg = window.$RefreshReg$;
+  prevRefreshSig = window.$RefreshSig$;
+  window.$RefreshReg$ = RefreshRuntime.getRefreshReg("D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx");
+  window.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
+}
+import { THEMES } from "/src/lib/model.ts";
+const themeOf = (id) => THEMES.find((theme) => theme.id === id) ?? THEMES[0];
+export function Welcome({ recents, onNew, onOpen, onOpenRecent, onRemoveRecent }) {
+  return /* @__PURE__ */ jsxDEV("div", { className: "welcome", children: [
+    /* @__PURE__ */ jsxDEV("header", { className: "welcome-nav", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "brand", children: [
+        /* @__PURE__ */ jsxDEV("span", { className: "brand-mark", children: [
+          /* @__PURE__ */ jsxDEV("i", {}, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 38,
+            columnNumber: 40
+          }, this),
+          /* @__PURE__ */ jsxDEV("i", {}, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 38,
+            columnNumber: 45
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 38,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("span", { className: "brand-name", children: "Lanterna" }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 39,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("span", { className: "brand-tag", children: "演示" }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 40,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 37,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("div", { className: "nav-right", children: [
+        /* @__PURE__ */ jsxDEV("span", { className: "version", children: "v1.6.0" }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 43,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("button", { className: "nav-button", onClick: onOpen, children: "打开演示" }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 44,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 42,
+        columnNumber: 9
+      }, this)
+    ] }, void 0, true, {
+      fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+      lineNumber: 36,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV("main", { className: "welcome-main", children: [
+      /* @__PURE__ */ jsxDEV("section", { className: "welcome-hero", children: [
+        /* @__PURE__ */ jsxDEV("p", { className: "eyebrow", children: "PAPYRA SUITE · 演示文稿" }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 50,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("h1", { children: [
+          "让想法",
+          /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 51,
+            columnNumber: 18
+          }, this),
+          "站上舞台。"
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 51,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("p", { className: "hero-sub", children: [
+          "画布、版式、主题、动画与放映，一条链路做完。原生 ",
+          /* @__PURE__ */ jsxDEV("b", { children: ".pptx" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 52,
+            columnNumber: 60
+          }, this),
+          "，台下也能接着改。"
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 52,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "hero-actions", children: [
+          /* @__PURE__ */ jsxDEV("button", { className: "primary-button", onClick: () => onNew(), children: [
+            "新建演示",
+            /* @__PURE__ */ jsxDEV("span", { children: "→" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 54,
+              columnNumber: 76
+            }, this)
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 54,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("button", { className: "secondary-button", onClick: onOpen, children: "打开 .pptx" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 55,
+            columnNumber: 13
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 53,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "hero-meta", children: [
+          /* @__PURE__ */ jsxDEV("span", { children: [
+            /* @__PURE__ */ jsxDEV("b", { children: "01" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 58,
+              columnNumber: 19
+            }, this),
+            " 画布与吸附"
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 58,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { children: [
+            /* @__PURE__ */ jsxDEV("b", { children: "06" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 59,
+              columnNumber: 19
+            }, this),
+            " 主题母版"
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 59,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { children: [
+            /* @__PURE__ */ jsxDEV("b", { children: "05" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 60,
+              columnNumber: 19
+            }, this),
+            " 切换方式"
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 60,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { children: [
+            /* @__PURE__ */ jsxDEV("b", { children: "PPTX" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 61,
+              columnNumber: 19
+            }, this),
+            " 原生读写"
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 61,
+            columnNumber: 13
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 57,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "hero-stage", "aria-hidden": "true", children: [
+          /* @__PURE__ */ jsxDEV("div", { className: "stage-card back" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 64,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("div", { className: "stage-card mid" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 65,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("div", { className: "stage-card front", children: [
+            /* @__PURE__ */ jsxDEV("span", { className: "stage-kicker", children: "Lanterna" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 67,
+              columnNumber: 15
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "stage-title", children: [
+              "一页",
+              /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 68,
+                columnNumber: 47
+              }, this),
+              "一件事"
+            ] }, void 0, true, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 68,
+              columnNumber: 15
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "stage-rule" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 69,
+              columnNumber: 15
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "stage-dots", children: [
+              /* @__PURE__ */ jsxDEV("i", {}, void 0, false, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 70,
+                columnNumber: 44
+              }, this),
+              /* @__PURE__ */ jsxDEV("i", {}, void 0, false, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 70,
+                columnNumber: 49
+              }, this),
+              /* @__PURE__ */ jsxDEV("i", {}, void 0, false, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 70,
+                columnNumber: 54
+              }, this)
+            ] }, void 0, true, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 70,
+              columnNumber: 15
+            }, this)
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 66,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { className: "stage-light" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 72,
+            columnNumber: 13
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 63,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 49,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("section", { className: "template-panel", children: [
+        /* @__PURE__ */ jsxDEV("div", { className: "section-head", children: [
+          /* @__PURE__ */ jsxDEV("div", { children: [
+            /* @__PURE__ */ jsxDEV("p", { className: "eyebrow", children: "从一套版式开始" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 79,
+              columnNumber: 15
+            }, this),
+            /* @__PURE__ */ jsxDEV("h2", { children: "模板" }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 80,
+              columnNumber: 15
+            }, this)
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 78,
+            columnNumber: 13
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { className: "section-note", children: "6 套主题 · 可随时换肤" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 82,
+            columnNumber: 13
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 77,
+          columnNumber: 11
+        }, this),
+        /* @__PURE__ */ jsxDEV("div", { className: "template-grid", children: THEMES.map(
+          (theme, index) => /* @__PURE__ */ jsxDEV("button", { className: "template-card", onClick: () => onNew(theme.id), children: [
+            /* @__PURE__ */ jsxDEV("span", { className: "template-preview", style: { background: theme.bg, color: theme.text }, children: [
+              /* @__PURE__ */ jsxDEV("span", { className: "tp-top", style: { borderColor: theme.decor }, children: [
+                /* @__PURE__ */ jsxDEV("i", { style: { background: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 89,
+                  columnNumber: 21
+                }, this),
+                /* @__PURE__ */ jsxDEV("i", { style: { background: theme.muted } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 90,
+                  columnNumber: 21
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 88,
+                columnNumber: 19
+              }, this),
+              index === 0 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title", style: { color: theme.text }, children: [
+                  "让想法",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 92,
+                    columnNumber: 97
+                  }, this),
+                  "站上舞台"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 92,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-rule", style: { background: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 92,
+                  columnNumber: 114
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-body", style: { background: theme.muted } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 92,
+                  columnNumber: 179
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 92,
+                columnNumber: 35
+              }, this),
+              index === 1 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title small", style: { color: theme.text }, children: [
+                  "夜色里的",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 93,
+                    columnNumber: 104
+                  }, this),
+                  "清晰表达"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 93,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-grid", children: [
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.accent } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 93,
+                    columnNumber: 147
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.decor } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 93,
+                    columnNumber: 189
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.muted } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 93,
+                    columnNumber: 230
+                  }, this)
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 93,
+                  columnNumber: 121
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 93,
+                columnNumber: 35
+              }, this),
+              index === 2 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title", style: { color: theme.text }, children: [
+                  "一页",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 94,
+                    columnNumber: 96
+                  }, this),
+                  "一件事"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 94,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-rule", style: { background: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 94,
+                  columnNumber: 112
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-quote", style: { color: theme.muted }, children: "“留白也是内容”" }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 94,
+                  columnNumber: 177
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 94,
+                columnNumber: 35
+              }, this),
+              index === 3 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title small", style: { color: theme.text }, children: [
+                  "把复杂",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 95,
+                    columnNumber: 103
+                  }, this),
+                  "讲简单"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 95,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-bars", children: [
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.accent, height: "38%" } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 95,
+                    columnNumber: 145
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.decor, height: "62%" } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 95,
+                    columnNumber: 202
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.muted, height: "84%" } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 95,
+                    columnNumber: 258
+                  }, this)
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 95,
+                  columnNumber: 119
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 95,
+                columnNumber: 35
+              }, this),
+              index === 4 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title", style: { color: theme.text }, children: [
+                  "从清晨",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 96,
+                    columnNumber: 97
+                  }, this),
+                  "讲到日落"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 96,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-rule", style: { background: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 96,
+                  columnNumber: 114
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-circle", style: { borderColor: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 96,
+                  columnNumber: 179
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 96,
+                columnNumber: 35
+              }, this),
+              index === 5 && /* @__PURE__ */ jsxDEV(Fragment, { children: [
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-title mono", style: { color: theme.text }, children: [
+                  "BLACK",
+                  /* @__PURE__ */ jsxDEV("br", {}, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 97,
+                    columnNumber: 104
+                  }, this),
+                  "& WHITE"
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 97,
+                  columnNumber: 37
+                }, this),
+                /* @__PURE__ */ jsxDEV("span", { className: "tp-grid mono", children: [
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.text } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 97,
+                    columnNumber: 155
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.muted } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 97,
+                    columnNumber: 195
+                  }, this),
+                  /* @__PURE__ */ jsxDEV("i", { style: { background: theme.decor } }, void 0, false, {
+                    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                    lineNumber: 97,
+                    columnNumber: 236
+                  }, this)
+                ] }, void 0, true, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 97,
+                  columnNumber: 124
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 97,
+                columnNumber: 35
+              }, this)
+            ] }, void 0, true, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 87,
+              columnNumber: 17
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "template-caption", children: [
+              /* @__PURE__ */ jsxDEV("span", { children: theme.name }, void 0, false, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 100,
+                columnNumber: 19
+              }, this),
+              /* @__PURE__ */ jsxDEV("span", { className: "template-dots", children: [
+                /* @__PURE__ */ jsxDEV("i", { style: { background: theme.accent } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 101,
+                  columnNumber: 51
+                }, this),
+                /* @__PURE__ */ jsxDEV("i", { style: { background: theme.text } }, void 0, false, {
+                  fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                  lineNumber: 101,
+                  columnNumber: 93
+                }, this)
+              ] }, void 0, true, {
+                fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+                lineNumber: 101,
+                columnNumber: 19
+              }, this)
+            ] }, void 0, true, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 99,
+              columnNumber: 17
+            }, this)
+          ] }, theme.id, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 86,
+            columnNumber: 13
+          }, this)
+        ) }, void 0, false, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 84,
+          columnNumber: 11
+        }, this)
+      ] }, void 0, true, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 76,
+        columnNumber: 9
+      }, this)
+    ] }, void 0, true, {
+      fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+      lineNumber: 48,
+      columnNumber: 7
+    }, this),
+    recents.length > 0 && /* @__PURE__ */ jsxDEV("section", { className: "recent-section", children: [
+      /* @__PURE__ */ jsxDEV("div", { className: "section-head", children: [
+        /* @__PURE__ */ jsxDEV("div", { children: [
+          /* @__PURE__ */ jsxDEV("p", { className: "eyebrow", children: "接着上次" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 112,
+            columnNumber: 18
+          }, this),
+          /* @__PURE__ */ jsxDEV("h2", { children: "最近打开" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 112,
+            columnNumber: 49
+          }, this)
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 112,
+          columnNumber: 13
+        }, this),
+        /* @__PURE__ */ jsxDEV("span", { className: "section-note", children: [
+          recents.length,
+          " 个演示"
+        ] }, void 0, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 113,
+          columnNumber: 13
+        }, this)
+      ] }, void 0, true, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 111,
+        columnNumber: 11
+      }, this),
+      /* @__PURE__ */ jsxDEV("div", { className: "recent-grid", children: recents.map((recent) => {
+        const theme = themeOf(recent.theme);
+        return /* @__PURE__ */ jsxDEV("div", { className: "recent-card", onClick: () => onOpenRecent(recent.path), children: [
+          /* @__PURE__ */ jsxDEV("span", { className: "recent-thumb", style: { background: theme.bg }, children: [
+            /* @__PURE__ */ jsxDEV("span", { className: "recent-mini-title", style: { color: theme.text }, children: recent.title.slice(0, 18) }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 121,
+              columnNumber: 21
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "recent-mini-rule", style: { background: theme.accent } }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 122,
+              columnNumber: 21
+            }, this)
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 120,
+            columnNumber: 19
+          }, this),
+          /* @__PURE__ */ jsxDEV("span", { className: "recent-info", children: [
+            /* @__PURE__ */ jsxDEV("span", { className: "recent-title", children: recent.title }, void 0, false, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 125,
+              columnNumber: 21
+            }, this),
+            /* @__PURE__ */ jsxDEV("span", { className: "recent-meta", children: [
+              recent.slides,
+              " 页 · ",
+              theme.name
+            ] }, void 0, true, {
+              fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+              lineNumber: 126,
+              columnNumber: 21
+            }, this)
+          ] }, void 0, true, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 124,
+            columnNumber: 19
+          }, this),
+          /* @__PURE__ */ jsxDEV("button", { className: "recent-remove", title: "从最近移除", onClick: (event) => {
+            event.stopPropagation();
+            onRemoveRecent(recent.path);
+          }, children: "×" }, void 0, false, {
+            fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+            lineNumber: 128,
+            columnNumber: 19
+          }, this)
+        ] }, recent.path, true, {
+          fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+          lineNumber: 119,
+          columnNumber: 15
+        }, this);
+      }) }, void 0, false, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 115,
+        columnNumber: 11
+      }, this)
+    ] }, void 0, true, {
+      fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+      lineNumber: 110,
+      columnNumber: 7
+    }, this),
+    /* @__PURE__ */ jsxDEV("footer", { className: "welcome-footer", children: [
+      /* @__PURE__ */ jsxDEV("span", { children: "小方工作室 · Papyra Suite" }, void 0, false, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 137,
+        columnNumber: 9
+      }, this),
+      /* @__PURE__ */ jsxDEV("span", { children: "原生格式 .pptx · 不锁定你的内容" }, void 0, false, {
+        fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+        lineNumber: 138,
+        columnNumber: 9
+      }, this)
+    ] }, void 0, true, {
+      fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+      lineNumber: 136,
+      columnNumber: 7
+    }, this)
+  ] }, void 0, true, {
+    fileName: "D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx",
+    lineNumber: 35,
+    columnNumber: 5
+  }, this);
+}
+_c = Welcome;
+var _c;
+$RefreshReg$(_c, "Welcome");
+if (import.meta.hot && !inWebWorker) {
+  window.$RefreshReg$ = prevRefreshReg;
+  window.$RefreshSig$ = prevRefreshSig;
+}
+if (import.meta.hot && !inWebWorker) {
+  RefreshRuntime.__hmr_import(import.meta.url).then((currentExports) => {
+    RefreshRuntime.registerExportsForReactRefresh("D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx", currentExports);
+    import.meta.hot.accept((nextExports) => {
+      if (!nextExports) return;
+      const invalidateMessage = RefreshRuntime.validateRefreshBoundaryAndEnqueueUpdate("D:/20533/deskbox/fangwork/Papyra/Lanterna/src/components/Welcome.tsx", currentExports, nextExports);
+      if (invalidateMessage) import.meta.hot.invalidate(invalidateMessage);
+    });
+  });
+}
+
+//# sourceMappingURL=data:application/json;base64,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O0FBQUE7QUFBQTtBQUFBLG1CQUE2QztBQUFBLFlBQzdDLHVCQUFDLFVBQUssV0FBVSxlQUFlRjtBQUFBQSxxQkFBT0k7QUFBQUEsY0FBTztBQUFBLGNBQU14QixNQUFNa0I7QUFBQUEsaUJBQXpEO0FBQUE7QUFBQTtBQUFBO0FBQUEsbUJBQThEO0FBQUEsZUFGaEU7QUFBQTtBQUFBO0FBQUE7QUFBQSxpQkFHQTtBQUFBLFVBQ0EsdUJBQUMsWUFBTyxXQUFVLGlCQUFnQixPQUFNLFNBQVEsU0FBUyxDQUFDTyxVQUFVO0FBQUVBLGtCQUFNQyxnQkFBZ0I7QUFBR3BCLDJCQUFlYyxPQUFPQyxJQUFJO0FBQUEsVUFBRyxHQUFHLGlCQUEvSDtBQUFBO0FBQUE7QUFBQTtBQUFBLGlCQUFnSTtBQUFBLGFBVHhIRCxPQUFPQyxNQUFqQjtBQUFBO0FBQUE7QUFBQTtBQUFBLGVBVUE7QUFBQSxNQUVKLENBQUMsS0FoQkg7QUFBQTtBQUFBO0FBQUE7QUFBQSxhQWlCQTtBQUFBLFNBdEJGO0FBQUE7QUFBQTtBQUFBO0FBQUEsV0F1QkE7QUFBQSxJQUdGLHVCQUFDLFlBQU8sV0FBVSxrQkFDaEI7QUFBQSw2QkFBQyxVQUFLLG9DQUFOO0FBQUE7QUFBQTtBQUFBO0FBQUEsYUFBMEI7QUFBQSxNQUMxQix1QkFBQyxVQUFLLG9DQUFOO0FBQUE7QUFBQTtBQUFBO0FBQUEsYUFBMEI7QUFBQSxTQUY1QjtBQUFBO0FBQUE7QUFBQTtBQUFBLFdBR0E7QUFBQSxPQXhHRjtBQUFBO0FBQUE7QUFBQTtBQUFBLFNBeUdBO0FBRUo7QUFBQ00sS0E3R2UxQjtBQUFPLElBQUEwQjtBQUFBLGFBQUFBLElBQUEiLCJuYW1lcyI6WyJUSEVNRVMiLCJ0aGVtZU9mIiwiaWQiLCJmaW5kIiwidGhlbWUiLCJXZWxjb21lIiwicmVjZW50cyIsIm9uTmV3Iiwib25PcGVuIiwib25PcGVuUmVjZW50Iiwib25SZW1vdmVSZWNlbnQiLCJtYXAiLCJpbmRleCIsImJhY2tncm91bmQiLCJiZyIsImNvbG9yIiwidGV4dCIsImJvcmRlckNvbG9yIiwiZGVjb3IiLCJhY2NlbnQiLCJtdXRlZCIsImhlaWdodCIsIm5hbWUiLCJsZW5ndGgiLCJyZWNlbnQiLCJwYXRoIiwidGl0bGUiLCJzbGljZSIsInNsaWRlcyIsImV2ZW50Iiwic3RvcFByb3BhZ2F0aW9uIiwiX2MiXSwiaWdub3JlTGlzdCI6W10sInNvdXJjZXMiOlsiV2VsY29tZS50c3giXSwic291cmNlc0NvbnRlbnQiOlsiaW1wb3J0IHR5cGUgeyBSZWNlbnQgfSBmcm9tIFwiLi4vbGliL3RhdXJpXCI7XG5pbXBvcnQgeyBUSEVNRVMgfSBmcm9tIFwiLi4vbGliL21vZGVsXCI7XG5cbnR5cGUgUHJvcHMgPSB7XG4gIHJlY2VudHM6IFJlY2VudFtdO1xuICBvbk5ldzogKHRoZW1lPzogc3RyaW5nKSA9PiB2b2lkO1xuICBvbk9wZW46ICgpID0+IHZvaWQ7XG4gIG9uT3BlblJlY2VudDogKHBhdGg6IHN0cmluZykgPT4gdm9pZDtcbiAgb25SZW1vdmVSZWNlbnQ6IChwYXRoOiBzdHJpbmcpID0+IHZvaWQ7XG59O1xuXG5jb25zdCB0aGVtZU9mID0gKGlkOiBzdHJpbmcpID0+IFRIRU1FUy5maW5kKCh0aGVtZSkgPT4gdGhlbWUuaWQgPT09IGlkKSA/PyBUSEVNRVNbMF07XG5cbmV4cG9ydCBmdW5jdGlvbiBXZWxjb21lKHsgcmVjZW50cywgb25OZXcsIG9uT3Blbiwgb25PcGVuUmVjZW50LCBvblJlbW92ZVJlY2VudCB9OiBQcm9wcykge1xuICByZXR1cm4gKFxuICAgIDxkaXYgY2xhc3NOYW1lPVwid2VsY29tZVwiPlxuICAgICAgPGhlYWRlciBjbGFzc05hbWU9XCJ3ZWxjb21lLW5hdlwiPlxuICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImJyYW5kXCI+XG4gICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwiYnJhbmQtbWFya1wiPjxpIC8+PGkgLz48L3NwYW4+XG4gICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwiYnJhbmQtbmFtZVwiPkxhbnRlcm5hPC9zcGFuPlxuICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cImJyYW5kLXRhZ1wiPua8lOekujwvc3Bhbj5cbiAgICAgICAgPC9kaXY+XG4gICAgICAgIDxkaXYgY2xhc3NOYW1lPVwibmF2LXJpZ2h0XCI+XG4gICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidmVyc2lvblwiPnYxLjYuMDwvc3Bhbj5cbiAgICAgICAgICA8YnV0dG9uIGNsYXNzTmFtZT1cIm5hdi1idXR0b25cIiBvbkNsaWNrPXtvbk9wZW59PuaJk+W8gOa8lOekujwvYnV0dG9uPlxuICAgICAgICA8L2Rpdj5cbiAgICAgIDwvaGVhZGVyPlxuXG4gICAgICA8bWFpbiBjbGFzc05hbWU9XCJ3ZWxjb21lLW1haW5cIj5cbiAgICAgICAgPHNlY3Rpb24gY2xhc3NOYW1lPVwid2VsY29tZS1oZXJvXCI+XG4gICAgICAgICAgPHAgY2xhc3NOYW1lPVwiZXllYnJvd1wiPlBBUFlSQSBTVUlURSDCtyDmvJTnpLrmlofnqL88L3A+XG4gICAgICAgICAgPGgxPuiuqeaDs+azlTxiciAvPuermeS4iuiInuWPsOOAgjwvaDE+XG4gICAgICAgICAgPHAgY2xhc3NOYW1lPVwiaGVyby1zdWJcIj7nlLvluIPjgIHniYjlvI/jgIHkuLvpopjjgIHliqjnlLvkuI7mlL7mmKDvvIzkuIDmnaHpk77ot6/lgZrlrozjgILljp/nlJ8gPGI+LnBwdHg8L2I+77yM5Y+w5LiL5Lmf6IO95o6l552A5pS544CCPC9wPlxuICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiaGVyby1hY3Rpb25zXCI+XG4gICAgICAgICAgICA8YnV0dG9uIGNsYXNzTmFtZT1cInByaW1hcnktYnV0dG9uXCIgb25DbGljaz17KCkgPT4gb25OZXcoKX0+5paw5bu65ryU56S6PHNwYW4+4oaSPC9zcGFuPjwvYnV0dG9uPlxuICAgICAgICAgICAgPGJ1dHRvbiBjbGFzc05hbWU9XCJzZWNvbmRhcnktYnV0dG9uXCIgb25DbGljaz17b25PcGVufT7miZPlvIAgLnBwdHg8L2J1dHRvbj5cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cImhlcm8tbWV0YVwiPlxuICAgICAgICAgICAgPHNwYW4+PGI+MDE8L2I+IOeUu+W4g+S4juWQuOmZhDwvc3Bhbj5cbiAgICAgICAgICAgIDxzcGFuPjxiPjA2PC9iPiDkuLvpopjmr43niYg8L3NwYW4+XG4gICAgICAgICAgICA8c3Bhbj48Yj4wNTwvYj4g5YiH5o2i5pa55byPPC9zcGFuPlxuICAgICAgICAgICAgPHNwYW4+PGI+UFBUWDwvYj4g5Y6f55Sf6K+75YaZPC9zcGFuPlxuICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgIDxkaXYgY2xhc3NOYW1lPVwiaGVyby1zdGFnZVwiIGFyaWEtaGlkZGVuPVwidHJ1ZVwiPlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJzdGFnZS1jYXJkIGJhY2tcIiAvPlxuICAgICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJzdGFnZS1jYXJkIG1pZFwiIC8+XG4gICAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInN0YWdlLWNhcmQgZnJvbnRcIj5cbiAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwic3RhZ2Uta2lja2VyXCI+TGFudGVybmE8L3NwYW4+XG4gICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInN0YWdlLXRpdGxlXCI+5LiA6aG1PGJyIC8+5LiA5Lu25LqLPC9zcGFuPlxuICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJzdGFnZS1ydWxlXCIgLz5cbiAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwic3RhZ2UtZG90c1wiPjxpIC8+PGkgLz48aSAvPjwvc3Bhbj5cbiAgICAgICAgICAgIDwvZGl2PlxuICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwic3RhZ2UtbGlnaHRcIiAvPlxuICAgICAgICAgIDwvZGl2PlxuICAgICAgICA8L3NlY3Rpb24+XG5cbiAgICAgICAgPHNlY3Rpb24gY2xhc3NOYW1lPVwidGVtcGxhdGUtcGFuZWxcIj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInNlY3Rpb24taGVhZFwiPlxuICAgICAgICAgICAgPGRpdj5cbiAgICAgICAgICAgICAgPHAgY2xhc3NOYW1lPVwiZXllYnJvd1wiPuS7juS4gOWll+eJiOW8j+W8gOWnizwvcD5cbiAgICAgICAgICAgICAgPGgyPuaooeadvzwvaDI+XG4gICAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInNlY3Rpb24tbm90ZVwiPjYg5aWX5Li76aKYIMK3IOWPr+maj+aXtuaNouiCpDwvc3Bhbj5cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInRlbXBsYXRlLWdyaWRcIj5cbiAgICAgICAgICAgIHtUSEVNRVMubWFwKCh0aGVtZSwgaW5kZXgpID0+IChcbiAgICAgICAgICAgICAgPGJ1dHRvbiBrZXk9e3RoZW1lLmlkfSBjbGFzc05hbWU9XCJ0ZW1wbGF0ZS1jYXJkXCIgb25DbGljaz17KCkgPT4gb25OZXcodGhlbWUuaWQpfT5cbiAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJ0ZW1wbGF0ZS1wcmV2aWV3XCIgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuYmcsIGNvbG9yOiB0aGVtZS50ZXh0IH19PlxuICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwidHAtdG9wXCIgc3R5bGU9e3sgYm9yZGVyQ29sb3I6IHRoZW1lLmRlY29yIH19PlxuICAgICAgICAgICAgICAgICAgICA8aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5hY2NlbnQgfX0gLz5cbiAgICAgICAgICAgICAgICAgICAgPGkgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUubXV0ZWQgfX0gLz5cbiAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgIHtpbmRleCA9PT0gMCAmJiA8PjxzcGFuIGNsYXNzTmFtZT1cInRwLXRpdGxlXCIgc3R5bGU9e3sgY29sb3I6IHRoZW1lLnRleHQgfX0+6K6p5oOz5rOVPGJyIC8+56uZ5LiK6Iie5Y+wPC9zcGFuPjxzcGFuIGNsYXNzTmFtZT1cInRwLXJ1bGVcIiBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5hY2NlbnQgfX0gLz48c3BhbiBjbGFzc05hbWU9XCJ0cC1ib2R5XCIgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUubXV0ZWQgfX0gLz48Lz59XG4gICAgICAgICAgICAgICAgICB7aW5kZXggPT09IDEgJiYgPD48c3BhbiBjbGFzc05hbWU9XCJ0cC10aXRsZSBzbWFsbFwiIHN0eWxlPXt7IGNvbG9yOiB0aGVtZS50ZXh0IH19PuWknOiJsumHjOeahDxiciAvPua4heaZsOihqOi+vjwvc3Bhbj48c3BhbiBjbGFzc05hbWU9XCJ0cC1ncmlkXCI+PGkgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuYWNjZW50IH19IC8+PGkgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuZGVjb3IgfX0gLz48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5tdXRlZCB9fSAvPjwvc3Bhbj48Lz59XG4gICAgICAgICAgICAgICAgICB7aW5kZXggPT09IDIgJiYgPD48c3BhbiBjbGFzc05hbWU9XCJ0cC10aXRsZVwiIHN0eWxlPXt7IGNvbG9yOiB0aGVtZS50ZXh0IH19PuS4gOmhtTxiciAvPuS4gOS7tuS6izwvc3Bhbj48c3BhbiBjbGFzc05hbWU9XCJ0cC1ydWxlXCIgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuYWNjZW50IH19IC8+PHNwYW4gY2xhc3NOYW1lPVwidHAtcXVvdGVcIiBzdHlsZT17eyBjb2xvcjogdGhlbWUubXV0ZWQgfX0+4oCc55WZ55m95Lmf5piv5YaF5a654oCdPC9zcGFuPjwvPn1cbiAgICAgICAgICAgICAgICAgIHtpbmRleCA9PT0gMyAmJiA8PjxzcGFuIGNsYXNzTmFtZT1cInRwLXRpdGxlIHNtYWxsXCIgc3R5bGU9e3sgY29sb3I6IHRoZW1lLnRleHQgfX0+5oqK5aSN5p2CPGJyIC8+6K6y566A5Y2VPC9zcGFuPjxzcGFuIGNsYXNzTmFtZT1cInRwLWJhcnNcIj48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5hY2NlbnQsIGhlaWdodDogXCIzOCVcIiB9fSAvPjxpIHN0eWxlPXt7IGJhY2tncm91bmQ6IHRoZW1lLmRlY29yLCBoZWlnaHQ6IFwiNjIlXCIgfX0gLz48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5tdXRlZCwgaGVpZ2h0OiBcIjg0JVwiIH19IC8+PC9zcGFuPjwvPn1cbiAgICAgICAgICAgICAgICAgIHtpbmRleCA9PT0gNCAmJiA8PjxzcGFuIGNsYXNzTmFtZT1cInRwLXRpdGxlXCIgc3R5bGU9e3sgY29sb3I6IHRoZW1lLnRleHQgfX0+5LuO5riF5pmoPGJyIC8+6K6y5Yiw5pel6JC9PC9zcGFuPjxzcGFuIGNsYXNzTmFtZT1cInRwLXJ1bGVcIiBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5hY2NlbnQgfX0gLz48c3BhbiBjbGFzc05hbWU9XCJ0cC1jaXJjbGVcIiBzdHlsZT17eyBib3JkZXJDb2xvcjogdGhlbWUuYWNjZW50IH19IC8+PC8+fVxuICAgICAgICAgICAgICAgICAge2luZGV4ID09PSA1ICYmIDw+PHNwYW4gY2xhc3NOYW1lPVwidHAtdGl0bGUgbW9ub1wiIHN0eWxlPXt7IGNvbG9yOiB0aGVtZS50ZXh0IH19PkJMQUNLPGJyIC8+JiBXSElURTwvc3Bhbj48c3BhbiBjbGFzc05hbWU9XCJ0cC1ncmlkIG1vbm9cIj48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS50ZXh0IH19IC8+PGkgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUubXV0ZWQgfX0gLz48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5kZWNvciB9fSAvPjwvc3Bhbj48Lz59XG4gICAgICAgICAgICAgICAgPC9zcGFuPlxuICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInRlbXBsYXRlLWNhcHRpb25cIj5cbiAgICAgICAgICAgICAgICAgIDxzcGFuPnt0aGVtZS5uYW1lfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInRlbXBsYXRlLWRvdHNcIj48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS5hY2NlbnQgfX0gLz48aSBzdHlsZT17eyBiYWNrZ3JvdW5kOiB0aGVtZS50ZXh0IH19IC8+PC9zcGFuPlxuICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgPC9idXR0b24+XG4gICAgICAgICAgICApKX1cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgPC9zZWN0aW9uPlxuICAgICAgPC9tYWluPlxuXG4gICAgICB7cmVjZW50cy5sZW5ndGggPiAwICYmIChcbiAgICAgICAgPHNlY3Rpb24gY2xhc3NOYW1lPVwicmVjZW50LXNlY3Rpb25cIj5cbiAgICAgICAgICA8ZGl2IGNsYXNzTmFtZT1cInNlY3Rpb24taGVhZFwiPlxuICAgICAgICAgICAgPGRpdj48cCBjbGFzc05hbWU9XCJleWVicm93XCI+5o6l552A5LiK5qyhPC9wPjxoMj7mnIDov5HmiZPlvIA8L2gyPjwvZGl2PlxuICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwic2VjdGlvbi1ub3RlXCI+e3JlY2VudHMubGVuZ3RofSDkuKrmvJTnpLo8L3NwYW4+XG4gICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgPGRpdiBjbGFzc05hbWU9XCJyZWNlbnQtZ3JpZFwiPlxuICAgICAgICAgICAge3JlY2VudHMubWFwKChyZWNlbnQpID0+IHtcbiAgICAgICAgICAgICAgY29uc3QgdGhlbWUgPSB0aGVtZU9mKHJlY2VudC50aGVtZSk7XG4gICAgICAgICAgICAgIHJldHVybiAoXG4gICAgICAgICAgICAgICAgPGRpdiBrZXk9e3JlY2VudC5wYXRofSBjbGFzc05hbWU9XCJyZWNlbnQtY2FyZFwiIG9uQ2xpY2s9eygpID0+IG9uT3BlblJlY2VudChyZWNlbnQucGF0aCl9PlxuICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwicmVjZW50LXRodW1iXCIgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuYmcgfX0+XG4gICAgICAgICAgICAgICAgICAgIDxzcGFuIGNsYXNzTmFtZT1cInJlY2VudC1taW5pLXRpdGxlXCIgc3R5bGU9e3sgY29sb3I6IHRoZW1lLnRleHQgfX0+e3JlY2VudC50aXRsZS5zbGljZSgwLCAxOCl9PC9zcGFuPlxuICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJyZWNlbnQtbWluaS1ydWxlXCIgc3R5bGU9e3sgYmFja2dyb3VuZDogdGhlbWUuYWNjZW50IH19IC8+XG4gICAgICAgICAgICAgICAgICA8L3NwYW4+XG4gICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJyZWNlbnQtaW5mb1wiPlxuICAgICAgICAgICAgICAgICAgICA8c3BhbiBjbGFzc05hbWU9XCJyZWNlbnQtdGl0bGVcIj57cmVjZW50LnRpdGxlfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgICAgPHNwYW4gY2xhc3NOYW1lPVwicmVjZW50LW1ldGFcIj57cmVjZW50LnNsaWRlc30g6aG1IMK3IHt0aGVtZS5uYW1lfTwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgIDwvc3Bhbj5cbiAgICAgICAgICAgICAgICAgIDxidXR0b24gY2xhc3NOYW1lPVwicmVjZW50LXJlbW92ZVwiIHRpdGxlPVwi5LuO5pyA6L+R56e76ZmkXCIgb25DbGljaz17KGV2ZW50KSA9PiB7IGV2ZW50LnN0b3BQcm9wYWdhdGlvbigpOyBvblJlbW92ZVJlY2VudChyZWNlbnQucGF0aCk7IH19PsOXPC9idXR0b24+XG4gICAgICAgICAgICAgICAgPC9kaXY+XG4gICAgICAgICAgICAgICk7XG4gICAgICAgICAgICB9KX1cbiAgICAgICAgICA8L2Rpdj5cbiAgICAgICAgPC9zZWN0aW9uPlxuICAgICAgKX1cblxuICAgICAgPGZvb3RlciBjbGFzc05hbWU9XCJ3ZWxjb21lLWZvb3RlclwiPlxuICAgICAgICA8c3Bhbj7lsI/mlrnlt6XkvZzlrqQgwrcgUGFweXJhIFN1aXRlPC9zcGFuPlxuICAgICAgICA8c3Bhbj7ljp/nlJ/moLzlvI8gLnBwdHggwrcg5LiN6ZSB5a6a5L2g55qE5YaF5a65PC9zcGFuPlxuICAgICAgPC9mb290ZXI+XG4gICAgPC9kaXY+XG4gICk7XG59XG4iXSwiZmlsZSI6IkQ6LzIwNTMzL2Rlc2tib3gvZmFuZ3dvcmsvUGFweXJhL0xhbnRlcm5hL3NyYy9jb21wb25lbnRzL1dlbGNvbWUudHN4In0=

@@ -1,6 +1,6 @@
 # Lanterna 构建与验收
 
-> Papyra 办公套件之四 · 演示文稿 · 版本 `1.3.0` · 2026-11-28
+> Papyra 办公套件之四 · 演示文稿 · 版本 `1.6.0` · 2026-11-29
 
 ## 一 环境
 
@@ -40,6 +40,7 @@ npx tauri build
 npx tauri icon assets/icon.png
 
 # 端到端（需要已启动窗口 + CDP）
+node scripts/e2e-1.4.mjs
 node scripts/e2e-1.0.mjs
 
 # MCP stdio
@@ -122,6 +123,43 @@ npx tauri build
 - Rust 增量 release 约 1m 22s；NSIS 安装包 1.39 MiB。
 - 1.3 端到端：`e2e-1.3.mjs` 25 PASS / 0 FAIL、`e2e-1.0.mjs` 47 PASS / 0 FAIL、`e2e-1.2.mjs` 23 PASS / 0 FAIL、`mcp-test.mjs` 11 PASS / 0 FAIL、`e2e-features.mjs` 5 PASS / 0 FAIL。
 
+1.4.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,687,936 B | `B2ECFD6D7E35D80155A4D0E839DD65B53C6D8260736DA03786ED4C5F868A845B` |
+| `Lanterna_1.4.0_x64-setup.exe` | 1,464,525 B | `90582AD3AD352F71EEC03B55B05E788E3A81ED4028F8ABAF209346C066FD9999` |
+| `Lanterna-1.4.0-portable-win64.zip` | 1,741,761 B | `5EAB53DDA2F3F63C27865150A8B13BBCD0BAFBC4916BE221C868AB9F5C10C9A7` |
+
+- 前端 `npm run build`：61 modules，主包 489.96 kB，presenter CSS 38.00 kB。
+- 构建日志 `review-features/build-release-1.4.log`；Rust release 1m 23s，NSIS 安装包 1.40 MiB。
+- 1.4 端到端：`e2e-1.4.mjs` 29 PASS / 0 FAIL、`e2e-1.0.mjs` 47 PASS / 0 FAIL、`e2e-1.2.mjs` 23 PASS / 0 FAIL、`e2e-1.3.mjs` 25 PASS / 0 FAIL、`mcp-test.mjs` 11 PASS / 0 FAIL、`e2e-features.mjs` 5 PASS / 0 FAIL。
+
+1.5.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,689,984 B | `BFD86E004AA1EA2689433ABC7D670F711E286DC917C8E1B6C432D8E049FC2CA7` |
+| `Lanterna_1.5.0_x64-setup.exe` | 1,466,422 B | `72DA51E6103BFE89C26D07927FC8B30F7B62E63A51CD7126B82E23A87DED6764` |
+| `Lanterna-1.5.0-portable-win64.zip` | 1,744,161 B | `F96B59607CE0C8116C283A2B0DBB05C7219ECF789640335BE0EC9F284A260829` |
+
+- 前端 `npm run build`：62 modules，主包 496.59 kB，presenter CSS 38.32 kB。
+- 构建日志 `review-1.5/build-release-1.5.log`；Rust release 3m 41s（CARGO_BUILD_JOBS=2），NSIS 安装包 1.40 MiB。
+- 1.5 端到端：`e2e-1.5.mjs` 28 PASS / 0 FAIL；回归 `e2e-1.0.mjs` 47 PASS / 0 FAIL、`e2e-1.2.mjs` 23 PASS / 0 FAIL、`e2e-1.3.mjs` 25 PASS / 0 FAIL、`e2e-1.4.mjs` 29 PASS / 0 FAIL、`e2e-features.mjs` 5 PASS / 0 FAIL、`mcp-test.mjs` 11 PASS / 0 FAIL。
+
+1.6.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,698,176 B | `5D7EB6CFF745505C0F433906DC509ED85B83873A03ABB31984742170A262E58D` |
+| `Lanterna_1.6.0_x64-setup.exe` | 1,469,715 B | `3FB28CD4673EF7242467DEDF02FBAAFAB419E84DC9777352B1C0F72D672EF3FC` |
+| `Lanterna-1.6.0-portable-win64.zip` | 1,748,864 B | `C5D0F2CCDD07E31199F2FD2AF997E28D58398CEDB5F4818C23B3DF6A1F9037D4` |
+
+- 前端 `npm run build`：62 modules，主包 500.15 kB（gzip 163.17 kB），presenter CSS 40.04 kB，presenter JS 159.16 kB。
+- 构建日志 `review-1.6/build-release-1.6.log`；Rust release 1m 46s（CARGO_BUILD_JOBS=2），NSIS 安装包 1.40 MiB。
+- 1.6 端到端：`e2e-1.6.mjs` 41 PASS / 0 FAIL；回归 `e2e-1.5.mjs` 28、`mcp-test.mjs` 13，0 FAIL；历史回归 `e2e-1.0.mjs` 47、`e2e-1.2.mjs` 23、`e2e-1.3.mjs` 25、`e2e-1.4.mjs` 29、`e2e-features.mjs` 5。
+- 计时口径：内部毫秒，取整只在显示层；总计时 = 逐页计时之和，无独立起点，暂停不计入任何一页。
+
 ## 五 安装烟测
 
 ```powershell
@@ -164,6 +202,45 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke-1.3
 - 安装版 exe SHA-256 `C88E6A95A84AB30DF28AD9AF8BFB7C5861ACB1442020EAABD9A6909E3E9AB386`（NSIS 写 bundle 信息后与发布件不同，属正常）。
 - 安装版 1.3 烟测 25 PASS、1.0 回归 47 PASS、1.2 回归 23 PASS、MCP 11 PASS、激光笔 5 PASS，全部 0 FAIL。
 
+1.4.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.0\install-smoke-1.4'
+.\Lanterna_1.4.0_x64-setup.exe /S "/D=$install"
+```
+
+- 退出码 0；全新目录安装。
+- `lanterna.exe` 3,687,936 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.4.0`，ProductName `Lanterna`，Company `fangstudio`。
+- 安装版 exe SHA-256 `A64396398E2E0E5FA75BE16334B0F6AF5A31AAA894E51CB1FD49F16995248DAE`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 1.4 功能区烟测 29 PASS、1.0 回归 47 PASS、1.2 回归 23 PASS、1.3 回归 25 PASS、MCP 11 PASS、激光笔 5 PASS，全部 0 FAIL；欢迎页版本 `v1.4.0`。
+
+1.5.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.5\install-smoke'
+.\Lanterna_1.5.0_x64-setup.exe /S /D=$install
+```
+
+- 退出码 0；全新目录安装。
+- `lanterna.exe` 3,689,984 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.5.0`，ProductName `Lanterna`，Company `fangstudio`。
+- 安装版 exe SHA-256 `5D447D13E0270681D02BF3D04FD9E8B8857C99341F820EEC20227B1261502B94`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 安装版 MCP 11 PASS / 0 FAIL；便携包解压后 `Lanterna.exe` SHA-256 与发布件一致。
+
+1.6.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.6\install-smoke'
+.\Lanterna_1.6.0_x64-setup.exe /S /D=$install
+```
+
+- 退出码 0；全新目录安装。
+- `lanterna.exe` 3,698,176 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.6.0`，ProductName `Lanterna`，Company `fangstudio`。
+- 安装版 exe SHA-256 `F5FBBA6C42E3A8185DB32D1B5219963A7570834D00029271F517733C515D405F`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 便携包解压后 `Lanterna.exe` SHA-256 `5D7EB6CFF745505C0F433906DC509ED85B83873A03ABB31984742170A262E58D`，与发布件一致。
+
 ## 六 便携包
 
 ```powershell
@@ -189,6 +266,8 @@ node scripts/mcp-test.mjs
 - 工具：`lanterna_info / lanterna_read_text / lanterna_validate_package / lanterna_deck_json`
 - 全部只读；`native` 由 `ppt/lanterna.xml` 是否存在决定，普通 pptx 不冒充原生。
 - 1.0 实测 11 PASS / 0 FAIL；普通 pptx 导入后 native=false。
+- 1.5 说明：对齐 / 分布属于**交互态内存操作**，作用于当前选中集合，不落盘；MCP 工具面向已保存文件，故不新增写入型工具，仍保持四个只读工具。前端桥接 `window.__lanterna` 暴露 `selectedIds`、`selectedId`、`selectionBbox`（选区包围盒）与 `align / distribute / setAlignBaseline`，E2E 与 MCP 复用同一份计算函数（`src/lib/align.ts`）。
+- 1.6 说明：备注随每页 `notes` 持久化并写入标准 notesSlides；`lanterna_deck_json` 普通包按页映射 `notes`，原生包返回每页备注，MCP 只读读取。1.6 实测 `mcp-test.mjs` 13 PASS / 0 FAIL。
 
 ## 八 PowerPoint 兼容性
 
@@ -254,6 +333,6 @@ node scripts/perf-100-deep.mjs
 - 表格正文填充用 `panel` 令牌；未注册令牌会落成 `000000`，PowerPoint 里变黑。
 - 普通 pptx 只按文本重建；导入时必须弹出降级清单，不能宣称格式还原。
 
-*小方工作室 · Lanterna 1.3 · Papyra 办公套件 ｜ 2026-11-28*
+*小方工作室 · Lanterna 1.6 · Papyra 办公套件 ｜ 2026-11-29*
 
 

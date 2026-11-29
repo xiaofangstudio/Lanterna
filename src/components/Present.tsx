@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
 import type { Deck, Slide } from "../lib/model";
 import { themeOf } from "../lib/model";
 import { drawSlide, orderedAnimated } from "../lib/render";
@@ -27,16 +28,90 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
   const [anim, setAnim] = useState<{ id: string; progress: number } | null>(null);
   const [laser, setLaser] = useState(false);
   const [dot, setDot] = useState<{ x: number; y: number } | null>(null);
+  const [paused, setPaused] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const started = useRef(Date.now());
   const stepRef = useRef(0);
+  const indexRef = useRef(start);
+  const pausedRef = useRef(false);
+  const slideMsRef = useRef<number[]>(deck.slides.map(() => 0));
+  const lastRef = useRef(Date.now());
+  const totalMs = () => slideMsRef.current.reduce((sum, ms) => sum + ms, 0);
   const slide = deck.slides[index];
   const theme = themeOf(deck);
 
+  useEffect(() => { indexRef.current = index; }, [index]);
+
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    const timer = window.setInterval(() => {
+      const now = Date.now();
+      if (!pausedRef.current) {
+        const delta = now - lastRef.current;
+        lastRef.current = now;
+        slideMsRef.current[indexRef.current] = (slideMsRef.current[indexRef.current] ?? 0) + delta;
+      } else {
+        lastRef.current = now;
+      }
+      setNow(now);
+    }, 100);
     return () => window.clearInterval(timer);
+  }, []);
+
+  const pause = () => { pausedRef.current = true; lastRef.current = Date.now(); setPaused(true); };
+  const resume = () => { lastRef.current = Date.now(); pausedRef.current = false; setPaused(false); };
+  const togglePause = () => (pausedRef.current ? resume() : pause());
+
+  const finishSummary = () => {
+    const ms = slideMsRef.current.slice();
+    const total = ms.reduce((sum, value) => sum + value, 0);
+    return {
+      totalSec: Math.floor(total / 1000),
+      perSlide: ms.map((value) => Math.floor(value / 1000)),
+      totalMs: total,
+      perSlideMs: ms,
+      index: indexRef.current,
+    };
+  };
+
+  const closeAll = () => {
+    (window as unknown as { __presenterSummary?: unknown }).__presenterSummary = finishSummary();
+    document.exitFullscreen?.().catch(() => undefined);
+    onClose();
+  };
+
+  const advance = () => {
+    if (step < animatedCount(slide)) { setStep(step + 1); return; }
+    if (index < deck.slides.length - 1) { setIndex(index + 1); setStep(0); setPhase("run"); }
+  };
+  const back = () => {
+    if (step > 0) { setStep(step - 1); return; }
+    if (index > 0) {
+      const previous = deck.slides[index - 1];
+      setIndex(index - 1);
+      setStep(animatedCount(previous));
+      setPhase("run");
+    }
+  };
+
+  const actionRef = useRef({ advance, back, closeAll, pause, resume, togglePause });
+  actionRef.current = { advance, back, closeAll, pause, resume, togglePause };
+
+  useEffect(() => {
+    let alive = true;
+    const unlisten = listen<{ action: string }>("lanterna:presenter-action", (event) => {
+      if (!alive) return;
+      const handlers = actionRef.current;
+      switch (event.payload.action) {
+        case "prev": handlers.back(); break;
+        case "next": handlers.advance(); break;
+        case "pause": handlers.pause(); break;
+        case "resume": handlers.resume(); break;
+        case "toggle": handlers.togglePause(); break;
+        case "end": handlers.closeAll(); break;
+        default: break;
+      }
+    });
+    return () => { alive = false; void unlisten.then((fn) => fn()); };
   }, []);
 
   useEffect(() => {
@@ -53,8 +128,7 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
           setLaser(false);
           setDot(null);
         } else {
-          document.exitFullscreen?.().catch(() => undefined);
-          onClose();
+          closeAll();
         }
       } else if (event.key === "b" || event.key === "B") {
         setPhase(phase === "black" ? "run" : "black");
@@ -140,28 +214,15 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
     return () => window.removeEventListener("lanterna:image", redraw);
   }, []);
 
-  const advance = () => {
-    if (step < animatedCount(slide)) { setStep(step + 1); return; }
-    if (index < deck.slides.length - 1) { setIndex(index + 1); setStep(0); setPhase("run"); }
-  };
-  const back = () => {
-    if (step > 0) { setStep(step - 1); return; }
-    if (index > 0) {
-      const previous = deck.slides[index - 1];
-      setIndex(index - 1);
-      setStep(animatedCount(previous));
-      setPhase("run");
-    }
-  };
-
-  const elapsed = Math.floor((now - started.current) / 1000);
+  const totalNowMs = totalMs();
+  const elapsed = Math.floor(totalNowMs / 1000);
+  const pvElapsedMs = totalNowMs;
   const clock = `${String(Math.floor(elapsed / 60)).padStart(2, "0")}:${String(elapsed % 60).padStart(2, "0")}`;
   const totalStep = animatedCount(slide);
 
   useEffect(() => {
     if (!presenterLabel) return;
     let alive = true;
-    let ticks = 0;
     const send = () => {
       const payload: PresenterPayload = {
         deck,
@@ -169,9 +230,15 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
         total: deck.slides.length,
         step,
         steps: animatedCount(slide),
-        elapsed: Math.floor((Date.now() - started.current) / 1000),
+        elapsed,
         phase,
+        paused: pausedRef.current,
+        slideTimes: slideMsRef.current.map((ms) => Math.floor(ms / 1000)),
+        currentSlideSec: Math.floor((slideMsRef.current[index] ?? 0) / 1000),
+        elapsedMs: totalNowMs,
+        slideTimesMs: slideMsRef.current.slice(),
       };
+      (window as unknown as { __presenter?: unknown }).__presenter = payload;
       void invoke("presenter_state", { label: presenterLabel, payload }).catch((error) => {
         (window as unknown as { __presenterError?: string }).__presenterError = String(error);
       });
@@ -179,11 +246,10 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
     send();
     const timer = window.setInterval(() => {
       if (!alive) return;
-      ticks += 1;
       send();
     }, 1000);
     return () => { alive = false; window.clearInterval(timer); };
-  }, [deck, index, step, phase, slide, presenterLabel]);
+  }, [deck, index, step, phase, slide, presenterLabel, elapsed, paused, pvElapsedMs]);
 
   return (
     <div
@@ -221,9 +287,10 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
           激光笔 <kbd>L</kbd>
         </button>
         <button onClick={onShowPresenter}>讲者窗口</button>
+        <button onClick={togglePause}>{paused ? "继续" : "暂停"}</button>
         <button onClick={() => setPhase(phase === "black" ? "run" : "black")}>黑屏</button>
         <button onClick={() => setPhase(phase === "white" ? "run" : "white")}>白屏</button>
-        <button onClick={onClose}>退出</button>
+        <button onClick={closeAll}>退出</button>
       </div>
     </div>
   );

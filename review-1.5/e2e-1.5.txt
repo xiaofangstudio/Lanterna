@@ -1,0 +1,29 @@
+Lanterna 1.5 对齐与分布 E2E · PASS 28 / FAIL 0
+PASS 版本 1.6.0 — 1.6.0
+PASS 多选选中 3 个对象 — n=3
+PASS 桥接暴露选区包围盒 — {"x":100,"y":100,"w":740,"h":220}
+PASS 基准切换为页面 — page
+PASS 页面基准·左对齐 — 0,0,0
+PASS 页面基准·右对齐 — 1160,1180,1140
+PASS 页面基准·水平居中 — 580,590,570
+PASS 页面基准·顶端对齐 — 0,0,0
+PASS 页面基准·垂直居中 — 320,300,315
+PASS 页面基准·底端对齐 — 640,600,630
+PASS 基准切换为选区 — selection
+PASS 选区基准·左对齐 — 100,100,100
+PASS 选区基准·右对齐 — 720,740,700
+PASS 选区基准·水平居中 — 410,420,400
+PASS 选区基准·顶端对齐 — 100,100,100
+PASS 选区基准·垂直居中 — 170,150,165
+PASS 选区基准·底端对齐 — 240,200,230
+PASS 横向等间距分布 — 100,410,700
+PASS 纵向等间距分布 — pji1:100,imhy:300,f7yt:195
+PASS 分布按钮 <3 对象禁用 — {"h":true,"v":true,"alignLeft":false}
+PASS 对齐按钮单选仍可用 — {"h":true,"v":true,"alignLeft":false}
+PASS 撤销后坐标完全回退 — {"preUndo":[{"x":100,"y":100},{"x":400,"y":200},{"x":700,"y":120}],"after":[{"x":100,"y":100},{"x":400,"y":200},{"x":700,"y":120}]}
+PASS 导出 pptx 存在 — 21937 B
+PASS pptx 形状数与编辑态一致 — xfrm=6 deck=6
+PASS pptx xfrm off/ext 与编辑态一致 — 0rsr:ok k97j:ok aubu:ok pji1:ok imhy:ok f7yt:ok
+PASS COM 重开成功 — status=0 
+PASS COM 读回 Left/Top/Width/Height 一致 — 0rsr:ok k97j:ok aubu:ok pji1:ok imhy:ok f7yt:ok
+PASS 控制台无错误

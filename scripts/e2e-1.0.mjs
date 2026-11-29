@@ -80,7 +80,7 @@ await bridge(page, () => true);
 await sleep(500);
 
 const version = await bridge(page, () => window.__lanterna.version);
-assert("版本为 1.3.0", version === "1.3.0", version);
+assert("版本为 1.6.0", version === "1.6.0", version);
 const templates = await page.$$eval(".template-card", (nodes) => nodes.length);
 assert("欢迎页六套模板", templates === 6, `${templates} 套`);
 await page.screenshot({ path: P("001-welcome.png") });

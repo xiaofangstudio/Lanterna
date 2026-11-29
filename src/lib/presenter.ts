@@ -8,4 +8,9 @@ export type PresenterPayload = {
   steps: number;
   elapsed: number;
   phase: "run" | "black" | "white";
+  paused: boolean;
+  slideTimes: number[];
+  currentSlideSec: number;
+  elapsedMs: number;
+  slideTimesMs: number[];
 };

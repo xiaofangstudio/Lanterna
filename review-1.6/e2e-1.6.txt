@@ -1,0 +1,43 @@
+Lanterna 1.6 备注 / HUD / 右键菜单 E2E · PASS 41 / FAIL 0
+PASS 版本 1.6.0 — 1.6.0
+PASS 备注已持久化到 deck — 壹页备注·开场要点 Lanterna16|贰页备注·中段展开 Lanterna16|叁页备注·收尾总结 Lanterna16
+PASS 导出 pptx 存在 — 21949 B
+PASS 生成 notesMaster — ppt/notesMasters/notesMaster1.xml
+PASS 三页 notesSlide 部件 — n=3
+PASS slide1 关系指向 notesSlide — <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r
+PASS notesSlide1 文本为备注原文 — 壹页备注·开场要点 Lanterna161
+PASS notesSlide2 文本为备注原文 — 贰页备注·中段展开 Lanterna162
+PASS notesSlide3 文本为备注原文 — 叁页备注·收尾总结 Lanterna163
+PASS COM 重开成功 — status=0 
+PASS COM 读出三页备注 — n=3
+PASS COM 第 1 页备注一致 — 壹页备注·开场要点 Lanterna161
+PASS COM 第 2 页备注一致 — 贰页备注·中段展开 Lanterna162
+PASS COM 第 3 页备注一致 — 叁页备注·收尾总结 Lanterna163
+PASS 讲者 HUD 窗口打开 — 2
+PASS HUD 初始页码 1/3 — {"index":0,"total":3}
+PASS HUD 显示本页备注 — 备注全文可见
+PASS HUD 带逐页计时明细 — [0,0,0]
+PASS 逐页明细条数与页数一致 — n=3 [3928,0,0]
+PASS 总计 = 逐页之和（首页，±300ms） — total=3928 sum=3928
+PASS 总计 ≥ 本页（首页） — total=3928 current=3928
+PASS HUD 下一页同步到主窗口 — {"pv":1,"main":1}
+PASS HUD 切页后备注更新 — 第二页备注
+PASS 总计 = 逐页之和（切页后，±300ms） — total=6424 sum=6424
+PASS 总计 ≥ 本页（第二页） — total=6424 current=2496
+PASS HUD 进入暂停态 — paused=true
+PASS 暂停期间总计时冻结 — 6424 → 6424
+PASS 暂停期间逐页计时冻结 — 6424 → 6424
+PASS 继续后恢复计时 — paused=false 6424 → 6706
+PASS 结束后讲者窗口关闭 — 已关闭
+PASS 结束给出总时长与逐页明细 — {"totalSec":7,"perSlide":[3,3,0],"totalMs":7699,"perSlideMs":[3928,3771,0],"index":1}
+PASS 逐页明细条数与页数一致 — [3928,3771,0]
+PASS 结束总计 = 逐页之和（±300ms） — total=7699 sum=7699
+PASS 逐页明细非负且合计合理 — [3,3,0]
+PASS 多选右键菜单出现 — contextmenu
+PASS 三对象分布可用、对齐可用 — {"h":false,"v":false,"align":false}
+PASS 菜单左对齐数值断言 — 0,0,0
+PASS 菜单对齐撤销回退 — [100,400,700]
+PASS 两对象分布禁用、对齐可用 — {"h":true,"v":true,"align":false}
+PASS 点外部关闭右键菜单 — menu closed
+PASS 控制台无错误

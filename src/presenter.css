@@ -24,6 +24,18 @@
 .pv-next-title { margin-top: 8px; font-size: 12px; font-weight: 600; color: #e8e0d7; }
 .pv-next-notes { margin-top: 5px; font-size: 10px; line-height: 1.55; color: #9c9186; max-height: 70px; overflow: hidden; }
 .pv-end { margin-top: 10px; font-size: 12px; color: #9a8e82; }
+.pv-dot.paused { background: #e8b04c; box-shadow: 0 0 0 3px rgba(232,176,76,.14); }
+.pv-controls { margin-top: 14px; display: flex; gap: 8px; flex-wrap: wrap; }
+.pv-controls button { flex: 1; min-width: 84px; padding: 9px 10px; border: 1px solid #3a342e; background: #241f1b; color: #ece7e1; border-radius: 8px; font-size: 13px; cursor: pointer; }
+.pv-controls button:hover:not(:disabled) { background: #2f2924; border-color: #4a423a; }
+.pv-controls button:disabled { opacity: .35; cursor: default; }
+.pv-controls .pv-toggle { background: #3a2416; border-color: #6b3d1c; }
+.pv-controls .pv-end-btn { background: #5a2320; border-color: #7a332f; }
+.pv-slide-clock { font-family: "Cascadia Code", monospace; font-size: 14px; color: #cfc5ba; margin: 2px 0 14px; }
+.pv-timings { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; max-height: 150px; overflow-y: auto; }
+.pv-timing { display: flex; justify-content: space-between; font-size: 11px; color: #9c9186; padding: 4px 8px; border-radius: 6px; }
+.pv-timing.active { background: #241f1b; color: #f1ebe4; }
+.pv-timing span:last-child { font-family: "Cascadia Code", monospace; }
 @media (max-width: 880px) {
   .pv-grid { grid-template-columns: 1fr 1fr; }
   .pv-side { display: none; }

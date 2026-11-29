@@ -96,6 +96,12 @@ fn presenter_state(app: tauri::AppHandle, label: String, payload: serde_json::Va
 }
 
 #[tauri::command]
+fn presenter_action(app: tauri::AppHandle, action: String, payload: Option<serde_json::Value>) {
+    use tauri::Emitter;
+    let _ = app.emit_to("main", "lanterna:presenter-action", serde_json::json!({ "action": action, "payload": payload }));
+}
+
+#[tauri::command]
 fn close_presenter(app: tauri::AppHandle, label: String) {
     use tauri::Manager;
     if let Some(window) = app.get_webview_window(&label) {
@@ -113,6 +119,7 @@ pub fn run() {
             export_pdf,
             open_presenter,
             presenter_state,
+            presenter_action,
             close_presenter
         ])
         .run(tauri::generate_context!())

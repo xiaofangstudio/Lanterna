@@ -1,0 +1,31 @@
+Lanterna 1.4 功能区烟测
+STEP ready
+PASS 版本 1.6.0 — 1.6.0
+PASS 功能区八个页签 — 开始/插入/设计/切换/动画/放映/审阅/视图
+PASS 开始页六组命令 — 对象/幻灯片/字体/对齐/排列/编辑
+PASS 功能区高度可控 — 126px
+PASS 字体斜体开关 — true
+PASS 字体下划线开关 — true
+PASS 字号快捷步进 — 78 → 80
+PASS 复制对象 — 4
+PASS 删除对象 — 3
+PASS 新建幻灯片 — 3 → 4
+PASS 插入页五组命令 — 文本/形状/插图/版式/幻灯片
+PASS 插入文字/形状/表格 — 3 → 6
+PASS 设计页四组命令 — 主题/画布/页面元素/背景
+PASS 主题快捷切换 — midnight
+PASS 画布 4:3 快捷切换 — 960×720
+PASS 画布 16:9 快捷切换 — 1280
+PASS 页码开关 — true
+PASS 页脚快捷输入 — 小方工作室 · 1.4
+PASS 切换效果应用当前页 — wipe
+PASS 切换效果应用到全部 — wipe,wipe,wipe,wipe
+PASS 动画效果写入 — fade
+PASS 动画时长快捷设置 — 800
+PASS 动画顺序排到最后 — 2
+PASS 审阅页三组命令 — 校对/备注/文档统计
+PASS 缩略图窗格可隐藏
+PASS 缩略图窗格可恢复
+PASS 900 宽无横向溢出 — 1
+PASS 900 宽功能区不压扁 — 126px
+PASS 控制台无错误

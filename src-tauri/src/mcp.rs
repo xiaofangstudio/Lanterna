@@ -17,6 +17,7 @@ struct Package {
     text: String,
     deck: Option<Value>,
     native: bool,
+    notes_list: Vec<String>,
 }
 
 pub fn run_stdio() -> i32 {
@@ -111,7 +112,11 @@ fn call(name: &str, arguments: &Value) -> Result<Value, String> {
         "lanterna_info" => Ok(info(&package)),
         "lanterna_read_text" => Ok(json!({ "title": package.title, "pages": package.slides, "text": package.text, "native": package.native })),
         "lanterna_validate_package" => validate(&package),
-        "lanterna_deck_json" => Ok(package.deck.unwrap_or_else(|| json!({ "title": package.title, "imported": true }))),
+        "lanterna_deck_json" => Ok(package.deck.clone().unwrap_or_else(|| json!({
+            "title": package.title,
+            "imported": true,
+            "slides": package.notes_list.iter().map(|note| json!({ "notes": note })).collect::<Vec<Value>>(),
+        }))),
         _ => Err(format!("未知工具：{name}")),
     }
 }
@@ -119,6 +124,34 @@ fn call(name: &str, arguments: &Value) -> Result<Value, String> {
 fn path_argument(arguments: &Value) -> Result<String, String> {
     arguments.get("path").and_then(Value::as_str).map(|value| value.to_string())
         .filter(|value| !value.trim().is_empty()).ok_or_else(|| "缺少 path 参数".into())
+}
+
+fn slide_notes_for_index(zip: &mut zip::ZipArchive<std::fs::File>, index: usize) -> String {
+    let rels_name = format!("ppt/slides/_rels/slide{index}.xml.rels");
+    let mut rels_xml = String::new();
+    {
+        use std::io::Read;
+        match zip.by_name(&rels_name) { Ok(mut part) => { let _ = part.read_to_string(&mut rels_xml); }, Err(_) => return String::new() }
+    }
+    let target = rels_xml
+        .split("<Relationship")
+        .skip(1)
+        .find(|chunk| chunk.contains("notesSlide"))
+        .and_then(|chunk| chunk.split("Target=\"").nth(1))
+        .and_then(|rest| rest.split('"').next())
+        .unwrap_or("");
+    if target.is_empty() { return String::new(); }
+    let notes_name = match target.strip_prefix("../") { Some(rest) => format!("ppt/{rest}"), None => target.to_string() };
+    let mut notes_xml = String::new();
+    {
+        use std::io::Read;
+        match zip.by_name(&notes_name) { Ok(mut part) => { let _ = part.read_to_string(&mut notes_xml); }, Err(_) => return String::new() }
+    }
+    Document::parse(&notes_xml)
+        .map(|doc| doc.descendants().filter(|node| node.tag_name().name() == "t").filter_map(|node| node.text()).collect::<Vec<_>>().join("\n"))
+        .unwrap_or_default()
+        .trim()
+        .to_string()
 }
 
 fn load(path: String) -> Result<Package, String> {
@@ -131,6 +164,7 @@ fn load(path: String) -> Result<Package, String> {
     let mut text = String::new();
     let mut slides = 0usize;
     let mut deck = None;
+    let mut notes_list: Vec<String> = Vec::new();
     if let Ok(mut part) = zip.by_name("ppt/lanterna.xml") {
         let mut xml = String::new();
         use std::io::Read;
@@ -153,9 +187,12 @@ fn load(path: String) -> Result<Package, String> {
                                         }
                                     }
                                 }
+                                let mut slide_notes = String::new();
                                 if let Some(notes) = slide.get("notes").and_then(Value::as_str) {
                                     if !notes.trim().is_empty() { text.push_str(notes); text.push('\n'); }
+                                    slide_notes = notes.trim().to_string();
                                 }
+                                notes_list.push(slide_notes);
                                 text.push_str("\n---\n");
                             }
                         }
@@ -168,10 +205,12 @@ fn load(path: String) -> Result<Package, String> {
     if deck.is_none() {
         for index in 1..=200 {
             let name = format!("ppt/slides/slide{index}.xml");
-            let mut part = match zip.by_name(&name) { Ok(value) => value, Err(_) => continue };
             let mut xml = String::new();
-            use std::io::Read;
-            part.read_to_string(&mut xml).map_err(|e| format!("读取 {name} 失败：{e}"))?;
+            {
+                let mut part = match zip.by_name(&name) { Ok(value) => value, Err(_) => continue };
+                use std::io::Read;
+                part.read_to_string(&mut xml).map_err(|e| format!("读取 {name} 失败：{e}"))?;
+            }
             slides += 1;
             if let Ok(doc) = Document::parse(&xml) {
                 for node in doc.descendants().filter(|node| node.tag_name().name() == "t") {
@@ -181,6 +220,9 @@ fn load(path: String) -> Result<Package, String> {
                     }
                 }
             }
+            let notes = slide_notes_for_index(&mut zip, index);
+            if !notes.is_empty() { text.push_str(&notes); text.push('\n'); }
+            notes_list.push(notes);
             text.push_str("\n---\n");
         }
     }
@@ -189,11 +231,9 @@ fn load(path: String) -> Result<Package, String> {
     let elements = deck.as_ref().and_then(|value| value.get("slides")).and_then(Value::as_array)
         .map(|slides| slides.iter().filter_map(|slide| slide.get("elements").and_then(Value::as_array).map(|items| items.len())).sum())
         .unwrap_or(0);
-    let notes = deck.as_ref().and_then(|value| value.get("slides")).and_then(Value::as_array)
-        .map(|slides| slides.iter().filter(|slide| slide.get("notes").and_then(Value::as_str).map(|value| !value.trim().is_empty()).unwrap_or(false)).count())
-        .unwrap_or(0);
+    let notes = notes_list.iter().filter(|note| !note.trim().is_empty()).count();
     let native = deck.is_some();
-    Ok(Package { path, title, slides, elements, notes, text, deck, native })
+    Ok(Package { path, title, slides, elements, notes, text, deck, native, notes_list })
 }
 
 fn info(package: &Package) -> Value {

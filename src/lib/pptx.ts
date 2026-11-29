@@ -112,6 +112,9 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
         fit: "shrink",
       });
     }
+    if (slide.notes?.trim()) {
+      target.addNotes(slide.notes.trim());
+    }
   }
 
   const output = await pptx.write({ outputType: "arraybuffer" });
@@ -138,8 +141,7 @@ const decodeXmlText = (xml: string): string => {
   return Array.from(doc.getElementsByTagName("a:t")).map((node) => node.textContent ?? "").join("\n");
 };
 
-const orderSlides = async (zip: JSZip): Promise<string[]> => {
-  const relsText = await zip.file("ppt/_rels/presentation.xml.rels")?.async("string");
+const orderSlides = async (zip: JSZip): Promise<string[]> => {  const relsText = await zip.file("ppt/_rels/presentation.xml.rels")?.async("string");
   const presentation = await zip.file("ppt/presentation.xml")?.async("string");
   if (!relsText || !presentation) return [];
   const rels = new Map<string, string>();
@@ -152,6 +154,22 @@ const orderSlides = async (zip: JSZip): Promise<string[]> => {
     if (target) ordered.push(target.startsWith("ppt/") ? target : `ppt/${target.replace(/^\.\//, "")}`);
   }
   return ordered;
+};
+
+const slideNotesOf = async (zip: JSZip, slideName: string): Promise<string> => {
+  const base = slideName.split("/").pop() ?? "";
+  const relsName = `ppt/slides/_rels/${base}.rels`;
+  const relsText = await zip.file(relsName)?.async("string");
+  if (!relsText) return "";
+  const match = relsText.match(/<Relationship[^>]*Type="[^"]*\/notesSlide"[^>]*Target="([^"]+)"/);
+  if (!match) return "";
+  let target = match[1];
+  if (target.startsWith("../")) target = `ppt/${target.slice(3)}`;
+  else if (target.startsWith("ppt/")) target = target;
+  else target = `ppt/notesSlides/${target.replace(/^\.\//, "")}`;
+  const xml = await zip.file(target)?.async("string");
+  if (!xml) return "";
+  return decodeXmlText(xml).split("\n").map((line) => line.trim()).filter(Boolean).join("\n");
 };
 
 export type ImportResult = { deck: Deck; warnings: string[]; native: boolean };
@@ -193,6 +211,7 @@ export async function pptxToDeck(bytes: Uint8Array, fallbackTitle = "导入演�
     slide.elements = slide.elements.filter((element) => element.type !== "shape").slice(0, 2);
     slide.elements[0] = { ...slide.elements[0], text: title, fontSize: 50, fontWeight: 700, placeholder: undefined };
     if (slide.elements[1]) slide.elements[1] = { ...slide.elements[1], text: body || "（本页无文字）", fontSize: 28, placeholder: undefined };
+    slide.notes = await slideNotesOf(zip, name);
     slides.push(slide);
   }
   const deck = freshDeck(fallbackTitle || "导入演示");

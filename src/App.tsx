@@ -7,12 +7,14 @@ import { Inspector } from "./components/Inspector";
 import { Present } from "./components/Present";
 import { Thumbnails } from "./components/Thumbnails";
 import { Welcome } from "./components/Welcome";
-import type { Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "./lib/model";
+import type { AnimKind, Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "./lib/model";
 import { THEMES, cloneDeck, cloneSlide, freshDeck, layoutSlide, themeOf, uid } from "./lib/model";
 import { buildHandoutHtml, buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
 import { deckToPptx, pptxToDeck } from "./lib/pptx";
 import { findMatches, replaceAll, replaceMatch, resizeTable } from "./lib/search";
 import type { SearchOptions, TextMatch } from "./lib/search";
+import { alignElements, boundingBox, distributeElements } from "./lib/align";
+import type { AlignBaseline, AlignWhere, DistributeAxis } from "./lib/align";
 import {
   closePresenter, exportPdf, loadRecent, pickExport, pickFolder, pickImage, pickPptx, pickSavePptx, readBytes,
   remember, titleFromPath, writeBytes, writeText,
@@ -32,6 +34,22 @@ const shapeOptions: { shape: SlideElement["shape"]; label: string; glyph: string
 const transitionOptions: { id: TransitionKind; label: string }[] = [
   { id: "fade", label: "淡入" }, { id: "push", label: "推进" }, { id: "wipe", label: "擦除" },
   { id: "reveal", label: "揭开" }, { id: "none", label: "无切换" },
+];
+
+const ribbonTabs = [
+  { id: "home", label: "开始" },
+  { id: "insert", label: "插入" },
+  { id: "design", label: "设计" },
+  { id: "transition", label: "切换" },
+  { id: "animation", label: "动画" },
+  { id: "show", label: "放映" },
+  { id: "review", label: "审阅" },
+  { id: "view", label: "视图" },
+] as const;
+type RibbonTab = (typeof ribbonTabs)[number]["id"];
+
+const animationOptions: { id: AnimKind | "none"; label: string }[] = [
+  { id: "none", label: "无" }, { id: "fade", label: "淡入" }, { id: "fly", label: "飞入" }, { id: "zoom", label: "缩放" },
 ];
 
 function Icon({ name, size = 16 }: { name: string; size?: number }) {
@@ -54,12 +72,69 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     notes: <><path d="M3 4h10M3 8h10M3 12h6" /></>,
     search: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4" /></>,
     close: <><path d="m4 4 8 8M12 4 4 12" /></>,
+    slide: <><rect x="2" y="2.5" width="12" height="9" rx="1" /><path d="M5 14h6M8 11.5v2.5" /></>,
+    duplicate: <><rect x="2" y="4" width="8" height="8" rx="1" /><path d="M6 4V2h8v8h-2" /></>,
+    trash: <><path d="M3 4h10M6 4V2.5h4V4M4 4l.6 9h6.8l.6-9M6.5 6.5v4M9.5 6.5v4" /></>,
+    alignLeft: <><path d="M2 3v10M4 5h9M4 8h6M4 11h8" /></>,
+    alignCenterH: <><path d="M8 2v12M4 5h8M5 8h6M3.5 11h9" /></>,
+    alignRight: <><path d="M14 3v10M3 5h9M6 8h6M4 11h8" /></>,
+    alignTop: <><path d="M3 2h10M5 4v9M8 4v6M11 4v8" /></>,
+    alignMiddle: <><path d="M2 8h12M5 4v8M8 5v6M11 3.5v9" /></>,
+    alignBottom: <><path d="M3 14h10M5 3v9M8 6v6M11 4v8" /></>,
+    distributeH: <><path d="M2 8h12" /><rect x="2.5" y="4.5" width="3" height="7" rx="1" /><rect x="6.5" y="4.5" width="3" height="7" rx="1" /><rect x="10.5" y="4.5" width="3" height="7" rx="1" /></>,
+    distributeV: <><path d="M8 2v12" /><rect x="4.5" y="2.5" width="7" height="3" rx="1" /><rect x="4.5" y="6.5" width="7" height="3" rx="1" /><rect x="4.5" y="10.5" width="7" height="3" rx="1" /></>,
+    toFront: <><rect x="2" y="5" width="8" height="8" rx="1" /><path d="M6 5V2h8v8h-3" /></>,
+    toBack: <><rect x="6" y="3" width="8" height="8" rx="1" /><path d="M10 3v8H2V4h3" /></>,
+    up: <><path d="M8 13V3M4 7l4-4 4 4" /></>,
+    down: <><path d="M8 3v10M4 9l4 4 4-4" /></>,
+    animation: <><path d="M3 8h5M10 3l3 5-3 5" /><circle cx="3" cy="8" r="1.5" /></>,
+    screen: <><rect x="2" y="3" width="12" height="8" rx="1" /><path d="M5 14h6M8 11v3" /><path d="M5 7h6" /></>,
+    zoomIn: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4M7 5v4M5 7h4" /></>,
+    zoomOut: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4M5 7h4" /></>,
+    fit: <><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></>,
+    columns: <><rect x="2" y="3" width="12" height="10" rx="1" /><path d="M5 3v10" /></>,
   };
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} className="icon" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {paths[name] ?? <circle cx="8" cy="8" r="4" />}
     </svg>
   );
+}
+
+function RibbonGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="ribbon-group">
+      <div className="ribbon-group-body">{children}</div>
+      <span className="ribbon-group-label">{label}</span>
+    </section>
+  );
+}
+
+function RibbonAction({ icon, label, onClick, disabled = false, active = false, variant = "small", hint }: {
+  icon: string;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  variant?: "large" | "small" | "icon";
+  hint?: string;
+}) {
+  return (
+    <button
+      className={`rb-${variant}${active ? " active" : ""}`}
+      aria-label={label}
+      title={hint ?? label}
+      disabled={disabled}
+      onClick={(event) => { event.stopPropagation(); onClick(); }}
+    >
+      <Icon name={icon} size={variant === "large" ? 19 : 15} />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+function RibbonStack({ children }: { children: ReactNode }) {
+  return <div className="rb-stack">{children}</div>;
 }
 
 function dataUrlBytes(dataUrl: string): Uint8Array {
@@ -103,7 +178,8 @@ export default function App() {
   const [path, setPath] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [index, setIndex] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [alignBaseline, setAlignBaseline] = useState<AlignBaseline>("selection");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recents, setRecents] = useState<Recent[]>(() => loadRecent());
   const [notesOpen, setNotesOpen] = useState(false);
@@ -116,6 +192,8 @@ export default function App() {
   const presenterWindowRef = useRef<WebviewWindow | null>(null);
   const presenterSeq = useRef(0);
   const [zoom, setZoom] = useState(0.6);
+  const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
+  const [showThumbs, setShowThumbs] = useState(true);
   const [historyTick, setHistoryTick] = useState(0);
   const past = useRef<Deck[]>([]);
   const future = useRef<Deck[]>([]);
@@ -164,7 +242,7 @@ export default function App() {
     setDeckNow(previous);
     setIndex((value) => Math.min(value, previous.slides.length - 1));
     setDirty(true);
-    setSelectedId(null); setEditingId(null);
+    setSelectedIds([]); setEditingId(null);
     setHistoryTick((value) => value + 1);
   };
   const redo = () => {
@@ -174,7 +252,7 @@ export default function App() {
     setDeckNow(next);
     setIndex((value) => Math.min(value, next.slides.length - 1));
     setDirty(true);
-    setSelectedId(null); setEditingId(null);
+    setSelectedIds([]); setEditingId(null);
     setHistoryTick((value) => value + 1);
   };
 
@@ -223,7 +301,7 @@ export default function App() {
       setDeck(result.deck);
       setPath(filePath);
       setScreen("editor");
-      setIndex(0); setSelectedId(null); setEditingId(null); setDirty(false);
+      setIndex(0); setSelectedIds([]); setEditingId(null); setDirty(false);
       past.current = []; future.current = []; setHistoryTick((value) => value + 1);
       rememberCurrent(result.deck, filePath);
       if (result.warnings.length) notify(result.warnings.join("；"), "warn");
@@ -246,7 +324,7 @@ export default function App() {
     setDeck(next);
     setPath(null);
     setScreen("editor");
-    setIndex(0); setSelectedId(null); setEditingId(null); setDirty(false);
+    setIndex(0); setSelectedIds([]); setEditingId(null); setDirty(false);
     past.current = []; future.current = []; setHistoryTick((value) => value + 1);
   };
 
@@ -294,27 +372,40 @@ export default function App() {
       }
       if (typing) return;
       if (event.key === "Delete" || event.key === "Backspace") {
-        if (selectedId) { event.preventDefault(); deleteSelected(); }
+        if (selectedIds.length) { event.preventDefault(); deleteSelected(); }
       }
-      if (event.key === "Escape") { setSelectedId(null); setEditingId(null); setMenu(null); setFindOpen(false); }
+      if (event.key === "Escape") { setSelectedIds([]); setEditingId(null); setMenu(null); setFindOpen(false); }
       if (event.key === "t" || event.key === "T") { event.preventDefault(); addText(); }
-      if (selectedId && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+      if (selectedIds.length && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
         event.preventDefault();
         const amount = event.shiftKey ? 10 : 1;
         const dx = event.key === "ArrowLeft" ? -amount : event.key === "ArrowRight" ? amount : 0;
         const dy = event.key === "ArrowUp" ? -amount : event.key === "ArrowDown" ? amount : 0;
-        updateSlide((slide) => ({ ...slide, elements: slide.elements.map((element) => element.id === selectedId ? { ...element, x: element.x + dx, y: element.y + dy } : element) }), `nudge:${selectedId}`);
+        const ids = new Set(selectedIds);
+        updateSlide((slide) => ({ ...slide, elements: slide.elements.map((element) => ids.has(element.id) ? { ...element, x: element.x + dx, y: element.y + dy } : element) }), `nudge:${ids.size}`);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [present, screen, selectedId, index, path, dirty]);
+  }, [present, screen, selectedIds, index, path, dirty]);
 
   const slide = deck.slides[index] ?? deck.slides[0];
-  const selected = slide?.elements.find((element) => element.id === selectedId) ?? null;
+  const liveIds = selectedIds.filter((id) => slide?.elements.some((element) => element.id === id));
+  const selectedId = liveIds[liveIds.length - 1] ?? null;
+  const selectedElements = slide?.elements.filter((element) => liveIds.includes(element.id)) ?? [];
+  const selected = selectedElements[selectedElements.length - 1] ?? null;
+  const selectionBbox = boundingBox(selectedElements);
   const theme = themeOf(deck);
   const canUndo = past.current.length > 0;
   const canRedo = future.current.length > 0;
+  const hasText = Boolean(selected && (selected.type === "text" || selected.type === "shape"));
+  const selectedAnimation = selected?.animation;
+  const textCount = deck.slides.reduce((total, item) => total + item.elements.reduce((sum, element) => sum + (element.type === "text" || element.type === "shape" ? (element.text ?? "").length : 0), 0), 0);
+
+  const setSelection = (ids: string[]) => setSelectedIds(ids);
+  const toggleSelect = (id: string) => {
+    setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
+  };
 
   const patchElement = (id: string, patch: Partial<SlideElement>, _commit = true) => {
     if (Object.keys(patch).length === 0) return;
@@ -349,24 +440,31 @@ export default function App() {
         })),
       };
     });
-    setSelectedId(null); setEditingId(null);
+    setSelectedIds([]); setEditingId(null);
   };
 
-  const alignSelected = (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => {
-    if (!selected) return;
+  const alignSelected = (where: AlignWhere) => {
+    if (!selectedElements.length) return;
     pushHistory("align");
+    const patches = alignElements(selectedElements, where, alignBaseline, deckRef.current.width, deckRef.current.height);
     updateSlide((current) => ({
       ...current,
       elements: current.elements.map((element) => {
-        if (element.id !== selected.id) return element;
-        const width = deckRef.current.width;
-        const height = deckRef.current.height;
-        if (where === "left") return { ...element, x: 0 };
-        if (where === "centerH") return { ...element, x: Math.round((width - element.w) / 2) };
-        if (where === "right") return { ...element, x: Math.round(width - element.w) };
-        if (where === "top") return { ...element, y: 0 };
-        if (where === "middle") return { ...element, y: Math.round((height - element.h) / 2) };
-        return { ...element, y: Math.round(height - element.h) };
+        const patch = patches.get(element.id);
+        return patch ? { ...element, ...patch } : element;
+      }),
+    }));
+  };
+
+  const distributeSelected = (axis: DistributeAxis) => {
+    if (selectedElements.length < 3) return;
+    pushHistory("distribute");
+    const patches = distributeElements(selectedElements, axis);
+    updateSlide((current) => ({
+      ...current,
+      elements: current.elements.map((element) => {
+        const patch = patches.get(element.id);
+        return patch ? { ...element, ...patch } : element;
       }),
     }));
   };
@@ -385,18 +483,19 @@ export default function App() {
   };
 
   const deleteSelected = () => {
-    if (!selectedId) return;
+    if (!selectedIds.length) return;
     pushHistory("delete");
-    updateSlide((current) => ({ ...current, elements: current.elements.filter((element) => element.id !== selectedId) }));
-    setSelectedId(null);
+    const ids = new Set(selectedIds);
+    updateSlide((current) => ({ ...current, elements: current.elements.filter((element) => !ids.has(element.id)) }));
+    setSelectedIds([]);
   };
 
   const duplicateSelected = () => {
-    if (!selected) return;
+    if (!selectedElements.length) return;
     pushHistory("duplicate");
-    const copy = { ...selected, id: uid("el"), x: selected.x + 24, y: selected.y + 24 };
-    updateSlide((current) => ({ ...current, elements: [...current.elements, copy] }));
-    setSelectedId(copy.id);
+    const copies = selectedElements.map((element) => ({ ...element, id: uid("el"), x: element.x + 24, y: element.y + 24 }));
+    updateSlide((current) => ({ ...current, elements: [...current.elements, ...copies] }));
+    setSelectedIds(copies.map((copy) => copy.id));
   };
 
   const layerSelected = (direction: -1 | 1) => {
@@ -419,7 +518,7 @@ export default function App() {
       fontSize: 40, fontWeight: 600, color: "text", align: "left", valign: "top", placeholder: "双击输入文字",
     };
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
-    setSelectedId(element.id);
+    setSelectedIds([element.id]);
     setMenu(null);
     return element;
   };
@@ -431,7 +530,7 @@ export default function App() {
       fill: "soft", stroke: "accent", strokeWidth: shape === "line" ? 3 : 1,
     };
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
-    setSelectedId(element.id);
+    setSelectedIds([element.id]);
     setMenu(null);
     return element;
   };
@@ -444,7 +543,7 @@ export default function App() {
       ], fill: "soft",
     };
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
-    setSelectedId(element.id);
+    setSelectedIds([element.id]);
     setMenu(null);
     return element;
   };
@@ -459,7 +558,7 @@ export default function App() {
     };
     pushHistory("add-image");
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
-    setSelectedId(element.id);
+    setSelectedIds([element.id]);
     return element.id;
   };
 
@@ -480,7 +579,7 @@ export default function App() {
       pushHistory("add-image");
       const element: SlideElement = { id: uid("el"), type: "image", x: Math.round((deckRef.current.width - w) / 2), y: Math.round((deckRef.current.height - h) / 2), w: Math.round(w), h: Math.round(h), src, naturalW: probe.naturalWidth || undefined, naturalH: probe.naturalHeight || undefined };
       updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
-      setSelectedId(element.id);
+      setSelectedIds([element.id]);
     }
     setMenu(null);
   };
@@ -541,7 +640,7 @@ export default function App() {
 
   const goToMatch = (atSlide: number, elementId: string | null) => {
     setIndex(Math.max(0, Math.min(atSlide, deckRef.current.slides.length - 1)));
-    setSelectedId(elementId);
+    setSelectedIds(elementId ? [elementId] : []);
     setEditingId(null);
   };
 
@@ -550,7 +649,7 @@ export default function App() {
     const next = layoutSlide("content", deck.theme, deck.width);
     const at = index + 1;
     updateDeck((current) => ({ ...current, slides: [...current.slides.slice(0, at), next, ...current.slides.slice(at)] }));
-    setIndex(at); setSelectedId(null);
+    setIndex(at); setSelectedIds([]);
   };
 
   const duplicateSlide = (at: number) => {
@@ -559,7 +658,7 @@ export default function App() {
     copy.id = uid("slide");
     copy.elements = copy.elements.map((element) => ({ ...element, id: uid("el") }));
     updateDeck((current) => ({ ...current, slides: [...current.slides.slice(0, at + 1), copy, ...current.slides.slice(at + 1)] }));
-    setIndex(at + 1); setSelectedId(null);
+    setIndex(at + 1); setSelectedIds([]);
   };
 
   const deleteSlide = (at: number) => {
@@ -567,7 +666,7 @@ export default function App() {
     pushHistory("delete-slide");
     updateDeck((current) => ({ ...current, slides: current.slides.filter((_, slideIndex) => slideIndex !== at) }));
     setIndex(Math.max(0, Math.min(index, deck.slides.length - 2)));
-    setSelectedId(null);
+    setSelectedIds([]);
   };
 
   const reorderSlides = (from: number, to: number) => {
@@ -585,7 +684,7 @@ export default function App() {
     pushHistory("layout");
     const fresh = layoutSlide(layout, deck.theme, deck.width);
     updateSlide((current) => ({ ...current, layout, elements: fresh.elements }));
-    setSelectedId(null);
+    setSelectedIds([]);
     setMenu(null);
   };
 
@@ -593,6 +692,29 @@ export default function App() {
     pushHistory("theme");
     updateDeck((current) => ({ ...current, theme: themeId, slides: current.slides.map((item) => ({ ...item, background: undefined })) }));
     setMenu(null);
+  };
+
+  const applyTransitionAll = (transition: TransitionKind) => {
+    pushHistory("transition-all");
+    updateDeck((current) => ({ ...current, slides: current.slides.map((item) => ({ ...item, transition })) }));
+  };
+
+  const setSelectedAnimation = (kind: AnimKind | "none") => {
+    if (!selected) return;
+    const current = selected.animation;
+    if (kind === "none") {
+      patchElement(selected.id, { animation: undefined });
+      return;
+    }
+    const order = current?.order ?? Math.max(0, ...slide.elements.map((element) => element.animation?.order ?? 0)) + 1;
+    patchElement(selected.id, { animation: { kind, delay: current?.delay ?? 0, duration: current?.duration ?? 350, order } });
+  };
+
+  const moveSelectedAnimation = (edge: "first" | "last") => {
+    if (!selected?.animation) return;
+    const orders = slide.elements.filter((element) => element.animation).map((element) => element.animation!.order ?? 0);
+    const order = edge === "first" ? Math.min(...orders) - 1 : Math.max(...orders) + 1;
+    patchElement(selected.id, { animation: { ...selected.animation, order } });
   };
 
   const exportPptx = async () => {
@@ -712,9 +834,10 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.3.0",
+      version: "1.6.0",
       getState: () => ({
-        screen, path, dirty, index, selectedId, presenting: !!present, findOpen,
+        screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
+        alignBaseline, presenting: !!present, findOpen,
         deck: JSON.parse(JSON.stringify(deckRef.current)),
         canUndo: past.current.length, canRedo: future.current.length,
         slideCount: deckRef.current.slides.length,
@@ -725,8 +848,11 @@ export default function App() {
       save: (file?: string) => file ? savePptxTo(file) : save(),
       saveAs: () => saveAs(),
       undo, redo,
-      go: (at: number) => { setIndex(Math.max(0, Math.min(at, deckRef.current.slides.length - 1))); setSelectedId(null); setEditingId(null); },
-      select: (id: string | null) => setSelectedId(id),
+      go: (at: number) => { setIndex(Math.max(0, Math.min(at, deckRef.current.slides.length - 1))); setSelectedIds([]); setEditingId(null); },
+      select: (id: string | null) => setSelection(id ? [id] : []),
+      selectMany: (ids: string[]) => setSelection(ids.filter(Boolean)),
+      toggleSelect: (id: string) => toggleSelect(id),
+      clearSelection: () => setSelection([]),
       addText, addShape: (shape: SlideElement["shape"]) => addShape(shape), addTable,
       addImageFile: (file: string, x?: number, y?: number, w?: number, h?: number) => addImagePath(file, x, y, w, h),
       addSlide, duplicateSlide, deleteSlide,
@@ -748,10 +874,13 @@ export default function App() {
       openFind: (open = true) => setFindOpen(open),
       goTo: (at: number, elementId: string | null = null) => goToMatch(at, elementId),
       setChrome: (patch: { showSlideNumber?: boolean; footer?: string }) => patchDeck(patch, "chrome"),
-      align: (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => alignSelected(where),
+      align: (where: AlignWhere) => alignSelected(where),
+      distribute: (axis: DistributeAxis) => distributeSelected(axis),
+      setAlignBaseline: (baseline: AlignBaseline) => setAlignBaseline(baseline),
       layerEdge: (edge: "front" | "back") => layerSelectedTo(edge),
       setBackground: (color?: string) => patchSlide({ background: color }),
       setNotes: (text: string) => patchSlide({ notes: text }),
+      toggleNotes: () => setNotesOpen((value) => !value),
       setTransition: (transition: TransitionKind) => patchSlide({ transition }),
       setTheme: (themeId: ThemeId) => applyTheme(themeId),
       applyLayout,
@@ -781,7 +910,7 @@ export default function App() {
         setRecents(next);
       },
     };
-  }, [screen, path, dirty, index, selectedId, present, deck, historyTick, findOpen]);
+  }, [screen, path, dirty, index, selectedIds, selectedId, selectionBbox, alignBaseline, present, deck, historyTick, findOpen]);
 
   if (present && deck.slides[present.start]) {
     return <Present deck={deck} start={present.start} presenterLabel={presenterLabel} onClose={endPresent} onShowPresenter={openPresenterView} />;
@@ -809,98 +938,329 @@ export default function App() {
 
   return (
     <div className="editor" onClick={() => menu && setMenu(null)}>
-      <header className="topbar">
-        <div className="topbar-left">
-          <button className="icon-button back" title="返回欢迎页" onClick={(event) => { event.stopPropagation(); setScreen("welcome"); }}><Icon name="back" size={17} /></button>
-          <div className="brand small">
-            <span className="brand-mark"><i /><i /></span>
-            <span className="brand-name">Lanterna</span>
+      <header className="editor-header">
+        <div className="titlebar">
+          <div className="titlebar-left">
+            <button className="icon-button back" title="返回欢迎页" onClick={(event) => { event.stopPropagation(); setScreen("welcome"); }}><Icon name="back" size={17} /></button>
+            <div className="brand small">
+              <span className="brand-mark"><i /><i /></span>
+              <span className="brand-name">Lanterna</span>
+            </div>
+            <div className="doc-title">
+              <input
+                value={deck.title}
+                onChange={(event) => updateDeck((current) => ({ ...current, title: event.target.value }), "title")}
+                aria-label="演示标题"
+              />
+              <span className={`save-state${dirty ? " dirty" : ""}`}>{dirty ? "未保存" : path ? "已自动保存" : "尚未保存"}</span>
+            </div>
           </div>
-          <div className="doc-title">
-            <input
-              value={deck.title}
-              onChange={(event) => updateDeck((current) => ({ ...current, title: event.target.value }), "title")}
-              aria-label="演示标题"
-            />
-            <span className={`save-state${dirty ? " dirty" : ""}`}>{dirty ? "未保存" : path ? "已自动保存" : "尚未保存"}</span>
+          <div className="titlebar-right">
+            <button className="tb-icon" title="撤销 Ctrl+Z" disabled={!canUndo} onClick={(event) => { event.stopPropagation(); undo(); }}><Icon name="undo" /></button>
+            <button className="tb-icon" title="重做 Ctrl+Y" disabled={!canRedo} onClick={(event) => { event.stopPropagation(); redo(); }}><Icon name="redo" /></button>
+            <span className="tb-divider" />
+            <button className="tb-icon" title="查找 Ctrl+F" onClick={(event) => { event.stopPropagation(); setFindOpen(true); }}><Icon name="search" /></button>
+            <div className="menu-wrap">
+              <button className="tb-text" title="导出" onClick={(event) => { event.stopPropagation(); setMenu(menu === "export" ? null : "export"); }}><Icon name="export" size={15} />导出</button>
+              {menu === "export" && (
+                <div className="popover export-menu" onClick={(event) => event.stopPropagation()}>
+                  <button onClick={() => { setMenu(null); void exportPptx(); }}><b>.pptx</b><span>标准演示文稿</span></button>
+                  <button onClick={() => { setMenu(null); void exportPresentationPdf(false); }}><b>.pdf</b><span>幻灯片 PDF</span></button>
+                  <button onClick={() => { setMenu(null); void exportPresentationPdf(true); }}><b>.pdf</b><span>含备注 PDF</span></button>
+                  <button onClick={() => { setMenu(null); void exportHandout(2); }}><b>.pdf</b><span>讲义 · 2 页/张</span></button>
+                  <button onClick={() => { setMenu(null); void exportHandout(4); }}><b>.pdf</b><span>讲义 · 4 页/张</span></button>
+                  <button onClick={() => { setMenu(null); void exportHandout(6); }}><b>.pdf</b><span>讲义 · 6 页/张</span></button>
+                  <button onClick={() => { setMenu(null); void exportPngs(); }}><b>.png</b><span>逐页 PNG</span></button>
+                  <button onClick={() => { setMenu(null); void exportHtml(); }}><b>.html</b><span>自包含放映包</span></button>
+                </div>
+              )}
+            </div>
+            <button className="tb-icon save" title="保存 Ctrl+S" onClick={(event) => { event.stopPropagation(); void save(); }}><Icon name="save" /></button>
+            <button className="present-button" onClick={(event) => { event.stopPropagation(); startPresent(index); }}><Icon name="play" size={14} />放映<span>F5</span></button>
           </div>
         </div>
-        <div className="topbar-center">
-          <button className="tb-icon" title="撤销 Ctrl+Z" disabled={!canUndo} onClick={(event) => { event.stopPropagation(); undo(); }}><Icon name="undo" /></button>
-          <button className="tb-icon" title="重做 Ctrl+Y" disabled={!canRedo} onClick={(event) => { event.stopPropagation(); redo(); }}><Icon name="redo" /></button>
-          <span className="tb-divider" />
-          <button className="tb-action" title="插入文本框 T" onClick={(event) => { event.stopPropagation(); addText(); }}><Icon name="text" />文字</button>
-          <div className="menu-wrap">
-            <button className="tb-action" title="插入形状" onClick={(event) => { event.stopPropagation(); setMenu(menu === "shape" ? null : "shape"); }}><Icon name="shape" />形状</button>
-            {menu === "shape" && (
-              <div className="popover shape-menu" onClick={(event) => event.stopPropagation()}>
-                {shapeOptions.map((option) => <button key={option.shape} onClick={() => addShape(option.shape)}><span>{option.glyph}</span>{option.label}</button>)}
-              </div>
-            )}
-          </div>
-          <button className="tb-action" title="插入图片" onClick={(event) => { event.stopPropagation(); void insertImage(); }}><Icon name="image" />图片</button>
-          <button className="tb-action" title="插入表格" onClick={(event) => { event.stopPropagation(); addTable(); }}><Icon name="table" />表格</button>
-          <span className="tb-divider" />
-          <div className="menu-wrap">
-            <button className="tb-action" title="应用版式" onClick={(event) => { event.stopPropagation(); setMenu(menu === "layout" ? null : "layout"); }}><Icon name="layout" />版式</button>
-            {menu === "layout" && (
-              <div className="popover list-menu" onClick={(event) => event.stopPropagation()}>
-                {(["title", "content", "two", "image", "blank"] as LayoutKind[]).map((layout) => (
-                  <button key={layout} onClick={() => applyLayout(layout)}>{({ title: "标题页", content: "内容页", two: "两栏", image: "图片页", blank: "空白页" } as Record<string, string>)[layout]}<span className="menu-note">应用于当前页</span></button>
-                ))}
-              </div>
-            )}
-          </div>
-          <div className="menu-wrap">
-            <button className="tb-action" title="切换主题" onClick={(event) => { event.stopPropagation(); setMenu(menu === "theme" ? null : "theme"); }}><Icon name="theme" />主题</button>
-            {menu === "theme" && (
-              <div className="popover theme-menu" onClick={(event) => event.stopPropagation()}>
-                <p className="popover-title">换肤只改配色</p>
-                {THEMES.map((item) => (
-                  <button key={item.id} className={deck.theme === item.id ? "active" : ""} onClick={() => applyTheme(item.id)}>
-                    <span className="theme-dots"><i style={{ background: item.bg }} /><i style={{ background: item.text }} /><i style={{ background: item.accent }} /></span>
-                    {item.name}
+
+        <div className="ribbon-tabs" role="tablist" aria-label="功能区">
+          {ribbonTabs.map((tab) => (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={ribbonTab === tab.id}
+              className={ribbonTab === tab.id ? "active" : ""}
+              onClick={(event) => { event.stopPropagation(); setMenu(null); setRibbonTab(tab.id); }}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="ribbon" role="tabpanel" aria-label={ribbonTabs.find((tab) => tab.id === ribbonTab)?.label}>
+          {ribbonTab === "home" && (
+            <>
+              <RibbonGroup label="对象">
+                <RibbonAction variant="large" icon="duplicate" label="复制对象" disabled={!selectedIds.length} onClick={duplicateSelected} />
+                <RibbonStack>
+                  <RibbonAction icon="trash" label="删除对象" disabled={!selectedIds.length} onClick={deleteSelected} />
+                </RibbonStack>
+              </RibbonGroup>
+              <RibbonGroup label="幻灯片">
+                <RibbonAction variant="large" icon="plus" label="新建" onClick={addSlide} />
+                <RibbonStack>
+                  <RibbonAction icon="slide" label="复制页" onClick={() => duplicateSlide(index)} />
+                  <RibbonAction icon="trash" label="删除页" disabled={deck.slides.length <= 1} onClick={() => deleteSlide(index)} />
+                </RibbonStack>
+              </RibbonGroup>
+              <RibbonGroup label="字体">
+                <div className="rb-font-row">
+                  <button className={`rb-format${(selected?.fontWeight ?? 400) >= 700 ? " active" : ""}`} disabled={!hasText} title="加粗" aria-label="加粗" onClick={() => selected && patchElement(selected.id, { fontWeight: (selected.fontWeight ?? 400) >= 700 ? 400 : 700 })}><b>B</b></button>
+                  <button className={`rb-format italic${selected?.italic ? " active" : ""}`} disabled={!hasText} title="斜体" aria-label="斜体" onClick={() => selected && patchElement(selected.id, { italic: !selected.italic })}><i>I</i></button>
+                  <button className={`rb-format underline${selected?.underline ? " active" : ""}`} disabled={!hasText} title="下划线" aria-label="下划线" onClick={() => selected && patchElement(selected.id, { underline: !selected.underline })}><u>U</u></button>
+                  <button className={`rb-format strike${selected?.strike ? " active" : ""}`} disabled={!hasText} title="删除线" aria-label="删除线" onClick={() => selected && patchElement(selected.id, { strike: !selected.strike })}><s>S</s></button>
+                  <input
+                    className="rb-size"
+                    type="number"
+                    min={8}
+                    max={200}
+                    aria-label="字号"
+                    disabled={!hasText}
+                    value={hasText ? Math.round(selected?.fontSize ?? 28) : 28}
+                    onChange={(event) => selected && patchElement(selected.id, { fontSize: Math.max(8, Math.min(200, Number(event.target.value) || 28) )}, false)}
+                    onBlur={() => selected && patchElement(selected.id, {}, true)}
+                  />
+                  <RibbonAction variant="icon" icon="up" label="增大字号" hint="增大字号" disabled={!hasText} onClick={() => selected && patchElement(selected.id, { fontSize: Math.min(200, Math.round((selected.fontSize ?? 28) + 2)) })} />
+                  <RibbonAction variant="icon" icon="down" label="减小字号" hint="减小字号" disabled={!hasText} onClick={() => selected && patchElement(selected.id, { fontSize: Math.max(8, Math.round((selected.fontSize ?? 28) - 2)) })} />
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="对齐">
+                <div className="rb-baseline-row" role="group" aria-label="对齐基准">
+                  <button
+                    className={`rb-choice${alignBaseline === "page" ? " active" : ""}`}
+                    aria-pressed={alignBaseline === "page"}
+                    title="对齐基准：相对整页"
+                    onClick={() => setAlignBaseline("page")}
+                  >页面</button>
+                  <button
+                    className={`rb-choice${alignBaseline === "selection" ? " active" : ""}`}
+                    aria-pressed={alignBaseline === "selection"}
+                    title="对齐基准：相对选区包围盒"
+                    onClick={() => setAlignBaseline("selection")}
+                  >选区</button>
+                </div>
+                <div className="rb-grid-6">
+                  <RibbonAction variant="icon" icon="alignLeft" label="左对齐" hint="左对齐" disabled={!selectedIds.length} onClick={() => alignSelected("left")} />
+                  <RibbonAction variant="icon" icon="alignCenterH" label="水平居中" hint="水平居中" disabled={!selectedIds.length} onClick={() => alignSelected("centerH")} />
+                  <RibbonAction variant="icon" icon="alignRight" label="右对齐" hint="右对齐" disabled={!selectedIds.length} onClick={() => alignSelected("right")} />
+                  <RibbonAction variant="icon" icon="alignTop" label="顶端对齐" hint="顶端对齐" disabled={!selectedIds.length} onClick={() => alignSelected("top")} />
+                  <RibbonAction variant="icon" icon="alignMiddle" label="垂直居中" hint="垂直居中" disabled={!selectedIds.length} onClick={() => alignSelected("middle")} />
+                  <RibbonAction variant="icon" icon="alignBottom" label="底端对齐" hint="底端对齐" disabled={!selectedIds.length} onClick={() => alignSelected("bottom")} />
+                </div>
+                <div className="rb-distribute-row" role="group" aria-label="等间距分布">
+                  <RibbonAction variant="icon" icon="distributeH" label="横向分布" hint="横向等间距分布（需 3 个及以上对象）" disabled={selectedElements.length < 3} onClick={() => distributeSelected("h")} />
+                  <RibbonAction variant="icon" icon="distributeV" label="纵向分布" hint="纵向等间距分布（需 3 个及以上对象）" disabled={selectedElements.length < 3} onClick={() => distributeSelected("v")} />
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="排列">
+                <RibbonStack>
+                  <RibbonAction icon="up" label="上移一层" disabled={!selected} onClick={() => layerSelected(1)} />
+                  <RibbonAction icon="down" label="下移一层" disabled={!selected} onClick={() => layerSelected(-1)} />
+                </RibbonStack>
+                <RibbonStack>
+                  <RibbonAction icon="toFront" label="置于顶层" disabled={!selected} onClick={() => layerSelectedTo("front")} />
+                  <RibbonAction icon="toBack" label="置于底层" disabled={!selected} onClick={() => layerSelectedTo("back")} />
+                </RibbonStack>
+              </RibbonGroup>
+              <RibbonGroup label="编辑">
+                <RibbonAction variant="large" icon="search" label="查找" hint="查找替换 Ctrl+F" onClick={() => setFindOpen(true)} />
+                <RibbonStack>
+                  <RibbonAction icon="notes" label="备注" active={notesOpen} onClick={() => setNotesOpen((value) => !value)} />
+                  <RibbonAction icon="transition" label="替换" hint="查找并替换" onClick={() => setFindOpen(true)} />
+                </RibbonStack>
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "insert" && (
+            <>
+              <RibbonGroup label="文本">
+                <RibbonAction variant="large" icon="text" label="文本框" hint="插入文字 T" onClick={addText} />
+              </RibbonGroup>
+              <RibbonGroup label="形状">
+                <div className="rb-shape-row">
+                  {shapeOptions.map((option) => (
+                    <button key={option.shape} className="rb-shape" title={option.label} aria-label={option.label} onClick={() => addShape(option.shape)}>{option.glyph}</button>
+                  ))}
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="插图">
+                <RibbonAction variant="large" icon="image" label="图片" onClick={() => void insertImage()} />
+                <RibbonAction variant="large" icon="table" label="表格" onClick={addTable} />
+              </RibbonGroup>
+              <RibbonGroup label="版式">
+                <div className="rb-layout-row">
+                  {(["title", "content", "two", "image", "blank"] as LayoutKind[]).map((layout) => (
+                    <button key={layout} className={`rb-layout${slide?.layout === layout ? " active" : ""}`} onClick={() => applyLayout(layout)}>
+                      {({ title: "标题", content: "内容", two: "两栏", image: "图片", blank: "空白" } as Record<string, string>)[layout]}
+                    </button>
+                  ))}
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="幻灯片">
+                <RibbonAction variant="large" icon="plus" label="新建页" onClick={addSlide} />
+                <RibbonAction icon="duplicate" label="复制当前页" onClick={() => duplicateSlide(index)} />
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "design" && (
+            <>
+              <RibbonGroup label="主题">
+                <div className="rb-theme-row">
+                  {THEMES.map((item) => (
+                    <button key={item.id} className={`rb-theme${deck.theme === item.id ? " active" : ""}`} onClick={() => applyTheme(item.id)} title={item.name}>
+                      <span className="theme-dots"><i style={{ background: item.bg }} /><i style={{ background: item.text }} /><i style={{ background: item.accent }} /></span>
+                      <span>{item.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="画布">
+                <div className="rb-stack horizontal">
+                  <button className={`rb-choice${deck.width === 960 ? " active" : ""}`} onClick={() => setAspect(960, 720)}>4:3</button>
+                  <button className={`rb-choice${deck.width === 1280 ? " active" : ""}`} onClick={() => setAspect(1280, 720)}>16:9</button>
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="页面元素">
+                <div className="rb-stack horizontal">
+                  <button className={`rb-choice${deck.showSlideNumber ? " active" : ""}`} onClick={() => patchDeck({ showSlideNumber: !deck.showSlideNumber })}>页码 {deck.showSlideNumber ? "开" : "关"}</button>
+                  <input className="rb-input" value={deck.footer ?? ""} placeholder="页脚文本" aria-label="页脚文本" onChange={(event) => patchDeck({ footer: event.target.value })} />
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="背景">
+                <div className="rb-stack horizontal">
+                  <input className="rb-color" type="color" value={slide?.background ?? "#fffdf9"} aria-label="页面背景色" onChange={(event) => patchSlide({ background: event.target.value }, false)} onBlur={() => patchSlide({}, true)} />
+                  <button className="rb-choice" onClick={() => patchSlide({ background: undefined })}>跟随主题</button>
+                </div>
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "transition" && (
+            <>
+              <RibbonGroup label="切换效果">
+                {transitionOptions.map((option) => (
+                  <button key={option.id} className={`rb-transition${slide?.transition === option.id ? " active" : ""}`} onClick={() => patchSlide({ transition: option.id })} title={`应用${option.label}`}>
+                    <Icon name="transition" size={16} /><span>{option.label}</span>
                   </button>
                 ))}
-              </div>
-            )}
-          </div>
-          <div className="menu-wrap">
-            <button className="tb-action" title="页面切换" onClick={(event) => { event.stopPropagation(); setMenu(menu === "transition" ? null : "transition"); }}><Icon name="transition" />切换</button>
-            {menu === "transition" && (
-              <div className="popover list-menu narrow" onClick={(event) => event.stopPropagation()}>
-                {transitionOptions.map((option) => <button key={option.id} className={slide?.transition === option.id ? "active" : ""} onClick={() => patchSlide({ transition: option.id })}>{option.label}</button>)}
-              </div>
-            )}
-          </div>
-        </div>
-        <div className="topbar-right">
-          <button className="tb-icon" title="查找 Ctrl+F" onClick={(event) => { event.stopPropagation(); setFindOpen(true); }}><Icon name="search" /></button>
-          <button className="tb-icon" title="备注" onClick={(event) => { event.stopPropagation(); setNotesOpen((value) => !value); }}><Icon name="notes" /></button>
-          <div className="menu-wrap">
-            <button className="tb-action" title="导出" onClick={(event) => { event.stopPropagation(); setMenu(menu === "export" ? null : "export"); }}><Icon name="export" />导出</button>
-            {menu === "export" && (
-              <div className="popover export-menu" onClick={(event) => event.stopPropagation()}>
-                <button onClick={() => { setMenu(null); void exportPptx(); }}><b>.pptx</b><span>标准演示文稿</span></button>
-                <button onClick={() => { setMenu(null); void exportPresentationPdf(false); }}><b>.pdf</b><span>幻灯片 PDF</span></button>
-                <button onClick={() => { setMenu(null); void exportPresentationPdf(true); }}><b>.pdf</b><span>含备注 PDF</span></button>
-                <button onClick={() => { setMenu(null); void exportHandout(2); }}><b>.pdf</b><span>讲义 · 2 页/张</span></button>
-                <button onClick={() => { setMenu(null); void exportHandout(4); }}><b>.pdf</b><span>讲义 · 4 页/张</span></button>
-                <button onClick={() => { setMenu(null); void exportHandout(6); }}><b>.pdf</b><span>讲义 · 6 页/张</span></button>
-                <button onClick={() => { setMenu(null); void exportPngs(); }}><b>.png</b><span>逐页 PNG</span></button>
-                <button onClick={() => { setMenu(null); void exportHtml(); }}><b>.html</b><span>自包含放映包</span></button>
-              </div>
-            )}
-          </div>
-          <button className="tb-icon save" title="保存 Ctrl+S" onClick={(event) => { event.stopPropagation(); void save(); }}><Icon name="save" /></button>
-          <button className="present-button" onClick={(event) => { event.stopPropagation(); startPresent(index); }}><Icon name="play" size={14} />放映<span>F5</span></button>
-          <button className="presenter-button" title="讲者视图（同屏）" onClick={(event) => { event.stopPropagation(); startPresent(index); }}><Icon name="speaker" size={15} /></button>
+              </RibbonGroup>
+              <RibbonGroup label="应用范围">
+                <RibbonAction variant="large" icon="transition" label="应用到全部" hint="把当前页的切换效果应用到所有页" onClick={() => slide && applyTransitionAll(slide.transition)} />
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "animation" && (
+            <>
+              <RibbonGroup label="动画效果">
+                {animationOptions.map((option) => (
+                  <button
+                    key={option.id}
+                    className={`rb-transition${(option.id === "none" ? !selectedAnimation : selectedAnimation?.kind === option.id) ? " active" : ""}`}
+                    disabled={!selected}
+                    onClick={() => setSelectedAnimation(option.id)}
+                  >
+                    <Icon name="animation" size={16} /><span>{option.label}</span>
+                  </button>
+                ))}
+              </RibbonGroup>
+              <RibbonGroup label="持续时间">
+                <div className="rb-stack horizontal">
+                  {([350, 500, 800] as const).map((duration) => (
+                    <button key={duration} className={`rb-choice${selectedAnimation?.duration === duration ? " active" : ""}`} disabled={!selectedAnimation} onClick={() => selected && patchElement(selected.id, { animation: { ...selectedAnimation!, duration } })}>{duration / 1000}s</button>
+                  ))}
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="动画顺序">
+                <div className="rb-stack horizontal">
+                  <button className="rb-choice" disabled={!selectedAnimation} onClick={() => moveSelectedAnimation("first")}>排到最前</button>
+                  <button className="rb-choice" disabled={!selectedAnimation} onClick={() => moveSelectedAnimation("last")}>排到最后</button>
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="预览">
+                <RibbonAction variant="large" icon="play" label="预览当前页" onClick={() => startPresent(index)} />
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "show" && (
+            <>
+              <RibbonGroup label="开始放映">
+                <RibbonAction variant="large" icon="play" label="从头放映" hint="F5" onClick={() => startPresent(0)} />
+                <RibbonAction variant="large" icon="screen" label="从当前页" hint="Shift+F5" onClick={() => startPresent(index)} />
+                <RibbonAction variant="large" icon="speaker" label="讲者视图" onClick={() => startPresent(index)} />
+              </RibbonGroup>
+              <RibbonGroup label="放映设置">
+                <div className="rb-stack horizontal">
+                  <button className={`rb-choice${deck.showSlideNumber ? " active" : ""}`} onClick={() => patchDeck({ showSlideNumber: !deck.showSlideNumber })}>页码 {deck.showSlideNumber ? "开" : "关"}</button>
+                  <button className={`rb-choice${notesOpen ? " active" : ""}`} onClick={() => setNotesOpen((value) => !value)}>备注 {notesOpen ? "开" : "关"}</button>
+                </div>
+              </RibbonGroup>
+              <RibbonGroup label="输出">
+                <RibbonAction icon="export" label="PPTX" onClick={() => void exportPptx()} />
+                <RibbonAction icon="export" label="PDF" onClick={() => void exportPresentationPdf(false)} />
+                <RibbonAction icon="export" label="讲义 4页" onClick={() => void exportHandout(4)} />
+                <RibbonAction icon="export" label="PNG" onClick={() => void exportPngs()} />
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "review" && (
+            <>
+              <RibbonGroup label="校对">
+                <RibbonAction variant="large" icon="search" label="查找 / 替换" hint="Ctrl+F" onClick={() => setFindOpen(true)} />
+              </RibbonGroup>
+              <RibbonGroup label="备注">
+                <RibbonAction variant="large" icon="notes" label={notesOpen ? "收起备注" : "显示备注"} active={notesOpen} onClick={() => setNotesOpen((value) => !value)} />
+              </RibbonGroup>
+              <RibbonGroup label="文档统计">
+                <div className="rb-stats">
+                  <span><b>{deck.slides.length}</b> 页</span>
+                  <span><b>{textCount}</b> 字</span>
+                  <span><b>{slide?.elements.length ?? 0}</b> 个对象</span>
+                  <span><b>{deck.slides.reduce((sum, item) => sum + (item.notes?.length ?? 0), 0)}</b> 字备注</span>
+                </div>
+              </RibbonGroup>
+            </>
+          )}
+
+          {ribbonTab === "view" && (
+            <>
+              <RibbonGroup label="缩放">
+                <RibbonAction variant="large" icon="zoomOut" label="缩小" onClick={() => setZoom((value) => Math.max(0.25, Math.round((value - 0.1) * 100) / 100))} />
+                <RibbonAction variant="large" icon="zoomIn" label="放大" onClick={() => setZoom((value) => Math.min(1.5, Math.round((value + 0.1) * 100) / 100))} />
+                <RibbonStack>
+                  <button className="rb-choice" onClick={() => setZoom(1)}>100%</button>
+                  <button className="rb-choice" onClick={() => window.dispatchEvent(new Event("resize"))}>适应窗口</button>
+                </RibbonStack>
+              </RibbonGroup>
+              <RibbonGroup label="窗格">
+                <RibbonAction variant="large" icon="columns" label={showThumbs ? "隐藏缩略图" : "显示缩略图"} active={showThumbs} onClick={() => setShowThumbs((value) => !value)} />
+                <RibbonAction variant="large" icon="notes" label={notesOpen ? "隐藏备注" : "显示备注"} active={notesOpen} onClick={() => setNotesOpen((value) => !value)} />
+              </RibbonGroup>
+              <RibbonGroup label="画布">
+                <div className="rb-stack horizontal">
+                  <button className={`rb-choice${deck.width === 960 ? " active" : ""}`} onClick={() => setAspect(960, 720)}>4:3</button>
+                  <button className={`rb-choice${deck.width === 1280 ? " active" : ""}`} onClick={() => setAspect(1280, 720)}>16:9</button>
+                </div>
+              </RibbonGroup>
+            </>
+          )}
         </div>
       </header>
 
-      <div className="editor-body">
+      <div className={`editor-body${showThumbs ? "" : " no-thumbs"}`}>
         <Thumbnails
-          deck={deck} index={index} onSelect={(at) => { setIndex(at); setSelectedId(null); setEditingId(null); }}
+          deck={deck} index={index} onSelect={(at) => { setIndex(at); setSelectedIds([]); setEditingId(null); }}
           onAdd={addSlide} onReorder={reorderSlides} onDuplicate={duplicateSlide} onDelete={deleteSlide}
         />
         <main className="stage-column">
@@ -909,12 +1269,15 @@ export default function App() {
             <span className="stage-theme">{theme.name} · {deck.width}×{deck.height}</span>
           </div>
           <CanvasStage
-            deck={deck} slide={slide} pageNumber={index + 1} totalPages={deck.slides.length} selectedId={selectedId} editingId={editingId}
-            onSelect={(id) => { setSelectedId(id); if (id) setEditingId(null); }}
+            deck={deck} slide={slide} pageNumber={index + 1} totalPages={deck.slides.length}
+            selectedIds={selectedIds} activeId={selectedId} editingId={editingId}
+            onSelect={(ids) => { setSelection(ids); setEditingId(null); }}
+            onToggle={toggleSelect}
             onEdit={setEditingId}
             onBeforeChange={() => pushHistory("canvas")}
             onElements={(elements) => updateSlide((current) => ({ ...current, elements }))}
             onZoom={setZoom}
+            onAlign={alignSelected} onDistribute={distributeSelected}
           />
           {notesOpen && (
             <div className="notes-drawer">
@@ -925,8 +1288,11 @@ export default function App() {
         </main>
         <Inspector
           deck={deck} slide={slide} selected={selected}
+          selectedIds={selectedIds} selectionBbox={selectionBbox}
           onPatchElement={patchElement} onPatchSlide={patchSlide}
-          onPatchDeck={patchDeck} onAspect={setAspect} onAlign={alignSelected} onLayerEdge={layerSelectedTo}
+          onPatchDeck={patchDeck} onAspect={setAspect} onAlign={alignSelected} onDistribute={distributeSelected}
+          onAlignBaseline={alignBaseline} onSetAlignBaseline={setAlignBaseline}
+          onLayerEdge={layerSelectedTo}
           onDelete={deleteSelected} onDuplicate={duplicateSelected} onLayer={layerSelected}
           onTheme={applyTheme} onLayout={applyLayout} onReplaceImage={() => selected && void insertImage(selected.id)}
           onCropImage={cropImage} onFitImage={fitImage} onResizeTable={resizeTableElement}
@@ -944,7 +1310,9 @@ export default function App() {
 
       <footer className="statusbar">
         <span>{deck.slides.length} 页 · 第 {index + 1} 页</span>
-        <span className="status-mid">{selected ? `${selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格"} · ${Math.round(selected.w)}×${Math.round(selected.h)}` : "未选中对象"}</span>
+        <span className="status-mid">{selectedIds.length > 1
+          ? `已选 ${selectedIds.length} 个对象 · ${Math.round(selectionBbox?.w ?? 0)}×${Math.round(selectionBbox?.h ?? 0)}`
+          : selected ? `${selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格"} · ${Math.round(selected.w)}×${Math.round(selected.h)}` : "未选中对象"}</span>
         <span>{Math.round(zoom * 100)}% · .pptx 原生</span>
       </footer>
       {busy && <BusyOverlay busy={busy} />}

@@ -3,16 +3,22 @@ import type { AnimKind, Deck, ImageFit, LayoutKind, Slide, SlideElement, ThemeId
 import { THEMES } from "../lib/model";
 import { orderedAnimated } from "../lib/render";
 import { tableSize } from "../lib/search";
+import type { AlignBaseline, AlignWhere, DistributeAxis } from "../lib/align";
 
 type Props = {
   deck: Deck;
   slide: Slide;
   selected: SlideElement | null;
+  selectedIds: string[];
+  selectionBbox: { x: number; y: number; w: number; h: number } | null;
   onPatchElement: (id: string, patch: Partial<SlideElement>, commit?: boolean) => void;
   onPatchSlide: (patch: Partial<Slide>, commit?: boolean) => void;
   onPatchDeck: (patch: Partial<Deck>, key?: string) => void;
   onAspect: (width: number, height?: number) => void;
-  onAlign: (where: "left" | "centerH" | "right" | "top" | "middle" | "bottom") => void;
+  onAlign: (where: AlignWhere) => void;
+  onDistribute: (axis: DistributeAxis) => void;
+  onAlignBaseline: AlignBaseline;
+  onSetAlignBaseline: (baseline: AlignBaseline) => void;
   onLayerEdge: (edge: "front" | "back") => void;
   onDelete: () => void;
   onDuplicate: () => void;
@@ -81,8 +87,9 @@ function NumberField({ label, value, onChange, step = 1, min }: { label: string;
   );
 }
 
-export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide, onPatchDeck, onAspect, onAlign, onLayerEdge, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage, onCropImage, onFitImage, onResizeTable }: Props) {
+export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, onPatchElement, onPatchSlide, onPatchDeck, onAspect, onAlign, onDistribute, onAlignBaseline, onSetAlignBaseline, onLayerEdge, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage, onCropImage, onFitImage, onResizeTable }: Props) {
   const animation = selected?.animation;
+  const multi = selectedIds.length > 1;
   const animated = orderedAnimated(slide);
   const animRank = selected && animation ? animated.findIndex((element) => element.id === selected.id) + 1 : 0;
   const moveAnimation = (edge: "first" | "last") => {
@@ -94,10 +101,40 @@ export function Inspector({ deck, slide, selected, onPatchElement, onPatchSlide,
   return (
     <aside className="inspector">
       <div className="inspector-head">
-        <span>{selected ? (selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格") : "页面设置"}</span>
-        {selected && <div className="head-actions"><button onClick={onDuplicate}>复制</button><button onClick={onDelete}>删除</button></div>}
+        <span>{multi ? `已选 ${selectedIds.length} 个对象` : selected ? (selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格") : "页面设置"}</span>
+        {(selected || multi) && <div className="head-actions"><button onClick={onDuplicate}>复制</button><button onClick={onDelete}>删除</button></div>}
       </div>
       <div className="inspector-body">
+        {multi && (
+          <section className="inspector-section">
+            <h4>选区包围盒</h4>
+            <div className="field-row">
+              <label className="field mini"><span>X</span><input value={Math.round(selectionBbox?.x ?? 0)} readOnly /></label>
+              <label className="field mini"><span>Y</span><input value={Math.round(selectionBbox?.y ?? 0)} readOnly /></label>
+            </div>
+            <div className="field-row">
+              <label className="field mini"><span>宽</span><input value={Math.round(selectionBbox?.w ?? 0)} readOnly /></label>
+              <label className="field mini"><span>高</span><input value={Math.round(selectionBbox?.h ?? 0)} readOnly /></label>
+            </div>
+            <div className="rb-baseline-row" role="group" aria-label="对齐基准">
+              <button className={`rb-choice${onAlignBaseline === "page" ? " active" : ""}`} aria-pressed={onAlignBaseline === "page"} onClick={() => onSetAlignBaseline("page")}>页面</button>
+              <button className={`rb-choice${onAlignBaseline === "selection" ? " active" : ""}`} aria-pressed={onAlignBaseline === "selection"} onClick={() => onSetAlignBaseline("selection")}>选区</button>
+            </div>
+            <div className="align-grid">
+              <button onClick={() => onAlign("left")}>左对齐</button>
+              <button onClick={() => onAlign("centerH")}>水平居中</button>
+              <button onClick={() => onAlign("right")}>右对齐</button>
+              <button onClick={() => onAlign("top")}>顶对齐</button>
+              <button onClick={() => onAlign("middle")}>垂直居中</button>
+              <button onClick={() => onAlign("bottom")}>底对齐</button>
+            </div>
+            <div className="layer-row">
+              <button disabled={selectedIds.length < 3} onClick={() => onDistribute("h")}>横向分布</button>
+              <button disabled={selectedIds.length < 3} onClick={() => onDistribute("v")}>纵向分布</button>
+            </div>
+            {selectedIds.length < 3 && <p className="hint">分布需要 3 个及以上对象。</p>}
+          </section>
+        )}
         {!selected && (
           <>
             <section className="inspector-section">

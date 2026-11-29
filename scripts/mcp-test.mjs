@@ -57,11 +57,15 @@ check("MCP 包校验", validated.ok === true && validated.native === true, JSON.
 const deck = await call(6, "tools/call", { name: "lanterna_deck_json", arguments: { path: native } });
 const deckJson = JSON.parse(deck.result.content[0].text);
 check("MCP 返回原生 deck", deckJson.theme === "ember" && deckJson.slides.length === payloadNative.slides, `${deckJson.theme}/${deckJson.slides?.length}`);
+check("MCP 原生 deck 备注字段可读", deckJson.slides.some((slide) => typeof slide.notes === "string" && slide.notes.trim()), deckJson.slides.map((s) => (s.notes || "").slice(0, 12)).join("|"));
 
 const infoStd = await call(7, "tools/call", { name: "lanterna_info", arguments: { path: standard } });
 const payloadStd = JSON.parse(infoStd.result.content[0].text);
 check("MCP 普通包不冒充原生", payloadStd.native === false, JSON.stringify(payloadStd));
 check("MCP 普通包页数", payloadStd.slides === 2, `${payloadStd.slides}`);
+const deckStd = await call(8, "tools/call", { name: "lanterna_deck_json", arguments: { path: standard } });
+const deckStdJson = JSON.parse(deckStd.result.content[0].text);
+check("MCP 普通包 deck 按页映射备注", Array.isArray(deckStdJson.slides) && deckStdJson.slides.length === 2 && deckStdJson.slides.every((slide) => typeof slide.notes === "string"), JSON.stringify(deckStdJson.slides.map((s) => (s.notes || "").slice(0, 12))));
 
 child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "exit" }) + "\n");
 child.stdin.end();
