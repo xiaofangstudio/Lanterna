@@ -6,7 +6,7 @@ import { themeOf } from "../lib/model";
 import { drawSlide, orderedAnimated } from "../lib/render";
 import type { PresenterPayload } from "../lib/presenter";
 
-type Props = { deck: Deck; start: number; presenterLabel: string | null; onClose: () => void; onShowPresenter: () => void };
+type Props = { deck: Deck; start: number; presenterLabel: string | null; rehearse?: boolean; onClose: () => void; onShowPresenter: () => void };
 
 function visibleElements(slide: Slide, step: number) {
   const rank = new Map(orderedAnimated(slide).map((element, index) => [element.id, index + 1]));
@@ -20,7 +20,7 @@ function animatedCount(slide: Slide): number {
   return slide.elements.filter((element) => element.animation).length;
 }
 
-export function Present({ deck, start, presenterLabel, onClose, onShowPresenter }: Props) {
+export function Present({ deck, start, presenterLabel, rehearse = false, onClose, onShowPresenter }: Props) {
   const [index, setIndex] = useState(start);
   const [step, setStep] = useState(animatedCount(deck.slides[start]) ? 0 : 0);
   const [phase, setPhase] = useState<"run" | "black" | "white">("run");
@@ -82,6 +82,7 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
   const advance = () => {
     if (step < animatedCount(slide)) { setStep(step + 1); return; }
     if (index < deck.slides.length - 1) { setIndex(index + 1); setStep(0); setPhase("run"); }
+    else if (deck.loop) { setIndex(0); setStep(0); setPhase("run"); }
   };
   const back = () => {
     if (step > 0) { setStep(step - 1); return; }
@@ -95,6 +96,18 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
 
   const actionRef = useRef({ advance, back, closeAll, pause, resume, togglePause });
   actionRef.current = { advance, back, closeAll, pause, resume, togglePause };
+
+  useEffect(() => {
+    if (rehearse || !deck.useTimings) return;
+    const seconds = deck.slides[indexRef.current]?.durationSec ?? 0;
+    if (!seconds) return;
+    const timer = window.setInterval(() => {
+      if (pausedRef.current) return;
+      const used = (slideMsRef.current[indexRef.current] ?? 0) / 1000;
+      if (used >= seconds) actionRef.current.advance();
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, [index, deck.useTimings, rehearse, deck.slides]);
 
   useEffect(() => {
     let alive = true;
@@ -273,6 +286,7 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
           width={deck.width}
           height={deck.height}
           className={`present-canvas transition-${slide.transition}`}
+          data-dir={slide.transitionDir ?? "right"}
         />
       </div>
       {phase === "black" && <div className="blank black" />}
@@ -283,6 +297,8 @@ export function Present({ deck, start, presenterLabel, onClose, onShowPresenter 
         <span>{index + 1} / {deck.slides.length}</span>
         <span className="hud-sep">·</span>
         <span>{clock}</span>
+        {rehearse ? <><span className="hud-sep">·</span><span className="hud-rec">排练中</span></> : null}
+        {!rehearse && deck.useTimings && slide.durationSec ? <><span className="hud-sep">·</span><span>本页 {slide.durationSec}s</span></> : null}
         <button className={laser ? "active" : ""} onClick={() => { setLaser(!laser); setDot(null); }}>
           激光笔 <kbd>L</kbd>
         </button>

@@ -11,11 +11,10 @@ const cssBase = (theme: Theme) => `
 .transition-fade{animation:fade .35s ease both}
 .transition-push{animation:push .38s cubic-bezier(.22,.8,.28,1) both}
 .transition-wipe{animation:wipe .4s ease both}
-.transition-reveal{animation:reveal .4s ease both}
+.transition-none{animation:none}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes push{from{transform:translateX(8%);opacity:.3}to{transform:translateX(0);opacity:1}}
 @keyframes wipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
-@keyframes reveal{from{clip-path:inset(100% 0 0 0)}to{clip-path:inset(0 0 0 0)}}
 .hud{position:fixed;left:18px;bottom:16px;display:flex;gap:8px;align-items:center;padding:7px 10px;border-radius:999px;background:rgba(0,0,0,.5);font-size:12px;color:#ddd;opacity:0;transition:.2s}
 .hud.show{opacity:1}
 button{border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:#fff;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer}
@@ -79,7 +78,7 @@ export function buildPlaybackHtml(deck: Deck): string {
   const theme = themeOf(deck);
   const slides = deck.slides.map((slide, index) => {
     const image = slideDataUrl(deck, index, 1);
-    return `<section class="slide${index === 0 ? " active" : ""}" data-transition="${slide.transition}" data-notes="${htmlEscape(slide.notes)}"><img src="${image}" alt="第 ${index + 1} 页"/></section>`;
+    return `<section class="slide${index === 0 ? " active" : ""}" data-transition="${slide.transition}" data-dir="${slide.transitionDir ?? "right"}" data-notes="${htmlEscape(slide.notes)}"><img src="${image}" alt="第 ${index + 1} 页"/></section>`;
   }).join("\n");
   const notes = deck.slides.map((slide) => htmlEscape(slide.notes)).join("\u0001");
   return `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/><title>${htmlEscape(deck.title)} · Lanterna 放映</title><style>${cssBase(theme)}</style></head><body>
@@ -92,7 +91,7 @@ const items=[...document.querySelectorAll(".slide")];let index=0;let notesOn=fal
 const counter=document.getElementById("counter"),noteBox=document.getElementById("notes");
 function show(next){if(next<0||next>=items.length)return;const current=items[index];current.classList.remove("active");
 index=next;const slide=items[index];slide.classList.add("active");const transition=slide.dataset.transition||"fade";
-slide.classList.remove("transition-fade","transition-push","transition-wipe","transition-reveal");
+slide.classList.remove("transition-fade","transition-push","transition-wipe","transition-none");
 slide.style.animation="none";void slide.offsetWidth;
 if(transition!=="none")slide.classList.add("transition-"+transition);
 counter.textContent=(index+1)+" / "+items.length;noteBox.textContent=notes[index]||"（本页无备注）";}

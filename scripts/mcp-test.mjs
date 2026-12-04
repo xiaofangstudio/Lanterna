@@ -5,6 +5,7 @@ import path from "node:path";
 const exe = process.env.LANTERNA_EXE ? path.resolve(process.env.LANTERNA_EXE) : path.resolve("src-tauri/target/debug/lanterna.exe");
 const native = path.resolve("review-1.0/M15-e2e.pptx");
 const standard = path.resolve("review-1.0/M15-standard.pptx");
+const transitionDeck = path.resolve("review-1.7/transition-1.7.pptx");
 const out = [];
 let pass = 0;
 let fail = 0;
@@ -66,6 +67,12 @@ check("MCP 普通包页数", payloadStd.slides === 2, `${payloadStd.slides}`);
 const deckStd = await call(8, "tools/call", { name: "lanterna_deck_json", arguments: { path: standard } });
 const deckStdJson = JSON.parse(deckStd.result.content[0].text);
 check("MCP 普通包 deck 按页映射备注", Array.isArray(deckStdJson.slides) && deckStdJson.slides.length === 2 && deckStdJson.slides.every((slide) => typeof slide.notes === "string"), JSON.stringify(deckStdJson.slides.map((s) => (s.notes || "").slice(0, 12))));
+
+const deckTrans = await call(9, "tools/call", { name: "lanterna_deck_json", arguments: { path: transitionDeck } });
+const deckTransJson = JSON.parse(deckTrans.result.content[0].text);
+const trans = deckTransJson.slides.map((slide) => slide.transition);
+check("MCP 每页返回 transition 字段", Array.isArray(trans) && trans.length === 3 && trans.every((t) => t && typeof t.kind === "string"), JSON.stringify(trans));
+check("MCP 切换 kind/direction 一致", trans[0]?.kind === "fade" && trans[1]?.kind === "push" && trans[1]?.direction === "up" && trans[2]?.kind === "wipe" && trans[2]?.direction === "left", JSON.stringify(trans));
 
 child.stdin.write(JSON.stringify({ jsonrpc: "2.0", method: "exit" }) + "\n");
 child.stdin.end();

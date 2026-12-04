@@ -16,7 +16,8 @@ export type Theme = {
 
 export type ShapeKind = "rect" | "roundRect" | "ellipse" | "triangle" | "arrow" | "line";
 export type AnimKind = "fade" | "fly" | "zoom";
-export type TransitionKind = "fade" | "push" | "wipe" | "reveal" | "none";
+export type TransitionKind = "fade" | "push" | "wipe" | "none";
+export type TransitionDirection = "up" | "down" | "left" | "right";
 export type LayoutKind = "title" | "content" | "two" | "image" | "blank";
 export type ImageFit = "stretch" | "cover";
 
@@ -57,8 +58,10 @@ export type Slide = {
   id: string;
   layout: LayoutKind;
   transition: TransitionKind;
+  transitionDir?: TransitionDirection;
   background?: string;
   notes: string;
+  durationSec?: number;
   elements: SlideElement[];
 };
 
@@ -70,6 +73,8 @@ export type Deck = {
   height: number;
   showSlideNumber?: boolean;
   footer?: string;
+  useTimings?: boolean;
+  loop?: boolean;
   slides: Slide[];
 };
 

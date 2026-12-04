@@ -1,0 +1,19 @@
+Lanterna 1.7 切换效果 E2E · PASS 18 / FAIL 0
+PASS 版本 1.7.0 — 1.7.0
+PASS 三页切换设置已写入 — [{"kind":"fade","dir":null},{"kind":"push","dir":"up"},{"kind":"wipe","dir":"left"}]
+PASS 导出 pptx 存在 — 21758 B
+PASS slide1 p:transition 节点与属性 — <p:transition spd="med"><p:fade/></p:transition>
+PASS slide2 p:transition 节点与属性 — <p:transition spd="med"><p:push dir="u"/></p:transition>
+PASS slide3 p:transition 节点与属性 — <p:transition spd="med"><p:wipe dir="l"/></p:transition>
+PASS 导入回读切换 kind/direction 一致 — [{"kind":"fade","dir":null},{"kind":"push","dir":"up"},{"kind":"wipe","dir":"left"}]
+PASS COM 重开成功 — status=0 
+PASS COM 读出三页 — n=3
+PASS COM 第 1 页 EntryEffect 一致 — got=3849 want=3849
+PASS COM 第 2 页 EntryEffect 一致 — got=3855 want=3855
+PASS COM 第 3 页 EntryEffect 一致 — got=2817 want=2817
+PASS 应用到全部：三页均为 推进·向上 — [["push","up"],["push","up"],["push","up"]]
+PASS 讲者窗口打开 — 2
+PASS 推进过渡：切页后存在位移 transform — {"transform":"matrix(1, 0, 0, 1, 0, 61.0236)","ty":61.0236,"clipPath":"none","opacity":"0.886993","dir":"up"}
+PASS 擦除过渡：切页后存在 clip-path 裁切 — {"transform":"none","ty":0,"clipPath":"inset(0px 53.0256% 0px 0px)","opacity":"1","dir":"left"}
+PASS 结束后讲者窗口关闭 — 已关闭
+PASS 控制台无错误

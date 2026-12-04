@@ -1,10 +1,40 @@
 import PptxGenJS from "pptxgenjs";
 import JSZip from "jszip";
-import type { Deck, Slide, SlideElement } from "./model";
+import type { Deck, Slide, SlideElement, TransitionDirection, TransitionKind } from "./model";
 import { freshDeck, layoutSlide, themeOf, uid } from "./model";
 import { resolveColor } from "./render";
 
 const PT = 0.75;
+
+const DIR_TO_OOXML: Record<TransitionDirection, string> = { up: "u", down: "d", left: "l", right: "r" };
+const DIR_FROM_OOXML: Record<string, TransitionDirection> = { u: "up", d: "down", l: "left", r: "right" };
+
+const transitionXmlFor = (slide: Slide): string => {
+  const adv = slide.durationSec && slide.durationSec > 0 ? ` advTm="${Math.round(slide.durationSec * 1000)}"` : "";
+  if (slide.transition === "none" || !slide.transition) return adv ? `<p:transition${adv}/>` : "";
+  const dir = DIR_TO_OOXML[slide.transitionDir ?? "right"] ?? "r";
+  if (slide.transition === "fade") return `<p:transition spd="med"${adv}><p:fade/></p:transition>`;
+  if (slide.transition === "push") return `<p:transition spd="med"${adv}><p:push dir="${dir}"/></p:transition>`;
+  if (slide.transition === "wipe") return `<p:transition spd="med"${adv}><p:wipe dir="${dir}"/></p:transition>`;
+  return "";
+};
+
+const parseTransition = (xml: string): { kind: TransitionKind; dir?: TransitionDirection; advanceSec?: number } => {
+  const match = xml.match(/<p:transition[^>]*>/);
+  if (!match) return { kind: "none" };
+  const advMatch = match[0].match(/advTm="(\d+)"/);
+  const advanceSec = advMatch ? Math.round(Number(advMatch[1]) / 1000) : undefined;
+  const bodyMatch = xml.match(/<p:transition[^>]*>([\s\S]*?)<\/p:transition>/);
+  if (!bodyMatch) return { kind: "none", advanceSec };
+  const body = bodyMatch[1];
+  if (/<p:fade\s*\//.test(body)) return { kind: "fade", advanceSec };
+  const push = body.match(/<p:push\s+dir="([^"]+)"/);
+  if (push) return { kind: "push", dir: DIR_FROM_OOXML[push[1]] ?? "right", advanceSec };
+  const wipe = body.match(/<p:wipe\s+dir="([^"]+)"/);
+  if (wipe) return { kind: "wipe", dir: DIR_FROM_OOXML[wipe[1]] ?? "right", advanceSec };
+  return { kind: "none", advanceSec };
+};
+
 const color = (value: string | undefined, deck: Deck, fallback = "000000") => {
   const resolved = resolveColor(value, themeOf(deck));
   if (resolved === "transparent" || resolved === "none") return fallback;
@@ -131,6 +161,19 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
   if (rels && !rels.includes("lanterna.xml")) {
     zip.file("ppt/_rels/presentation.xml.rels", rels.replace("</Relationships>", '<Relationship Id="rIdLanterna" Type="http://schemas.fangstudio.com/lanterna/2026" Target="lanterna.xml"/></Relationships>'));
   }
+  for (const [index, slide] of deck.slides.entries()) {
+    const transition = transitionXmlFor(slide);
+    if (!transition) continue;
+    const name = `ppt/slides/slide${index + 1}.xml`;
+    const xml = await zip.file(name)?.async("string");
+    if (!xml) continue;
+    const injected = xml.includes("<p:transition")
+      ? xml
+      : xml.includes("</p:clrMapOvr>")
+        ? xml.replace("</p:clrMapOvr>", `</p:clrMapOvr>${transition}`)
+        : xml.replace("</p:cSld>", `</p:cSld>${transition}`);
+    zip.file(name, injected);
+  }
   const merged = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
   return merged;
 }
@@ -212,10 +255,15 @@ export async function pptxToDeck(bytes: Uint8Array, fallbackTitle = "导入演�
     slide.elements[0] = { ...slide.elements[0], text: title, fontSize: 50, fontWeight: 700, placeholder: undefined };
     if (slide.elements[1]) slide.elements[1] = { ...slide.elements[1], text: body || "（本页无文字）", fontSize: 28, placeholder: undefined };
     slide.notes = await slideNotesOf(zip, name);
+    const transition = parseTransition(xml);
+    slide.transition = transition.kind;
+    if (transition.dir) slide.transitionDir = transition.dir;
+    if (transition.advanceSec) slide.durationSec = transition.advanceSec;
     slides.push(slide);
   }
   const deck = freshDeck(fallbackTitle || "导入演示");
   deck.slides = slides.length ? slides : [layoutSlide("title")];
+  deck.useTimings = deck.slides.some((item) => (item.durationSec ?? 0) > 0);
   deck.slides[0].layout = "title";
   return {
     deck,
@@ -241,7 +289,8 @@ function normalizeDeck(deck: Deck): Deck {
     slides: (deck.slides ?? []).map((slide) => ({
       ...slide,
       id: slide.id || uid("slide"),
-      transition: slide.transition ?? "fade",
+      transition: (slide.transition as string) === "reveal" ? "fade" : (slide.transition ?? "fade"),
+      transitionDir: slide.transitionDir,
       notes: slide.notes ?? "",
       elements: (slide.elements ?? []).map((element) => ({
         ...element,

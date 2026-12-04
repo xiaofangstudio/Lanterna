@@ -1,0 +1,14 @@
+import puppeteer from "puppeteer-core";
+const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9473", defaultViewport: null });
+const p = (await b.pages()).find(x => !x.url().includes("presenter"));
+await p.evaluate(() => window.__lanterna.newDeck("ember"));
+await new Promise(r => setTimeout(r, 300));
+await p.evaluate(() => { window.__lanterna.setTimings([2,2,2]); window.__lanterna.setUseTimings(true); });
+await new Promise(r => setTimeout(r, 300));
+const before = await p.evaluate(() => window.__lanterna.getState().deck);
+console.log("useTimings", before.useTimings, before.slides.map(s=>s.durationSec));
+await p.evaluate(() => window.__lanterna.present(0));
+await new Promise(r => setTimeout(r, 4000));
+console.log(await p.evaluate(() => ({ hud: document.querySelector(".present-hud")?.textContent, presenter: window.__presenter, presenting: window.__lanterna.getState().presenting })));
+await p.evaluate(() => window.__lanterna.exitPresent());
+await b.disconnect();

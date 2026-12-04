@@ -30,7 +30,7 @@ try {
   await page.waitForFunction(() => Boolean(window.__lanterna), { timeout: 30000 });
   await page.setViewport({ width: 1600, height: 1000, deviceScaleFactor: 1 });
   await sleep(300);
-  check("版本 1.6.0", (await page.evaluate(() => window.__lanterna.version)) === "1.6.0", await page.evaluate(() => window.__lanterna.version));
+  check("版本 1.7.0", (await page.evaluate(() => window.__lanterna.version)) === "1.7.0", await page.evaluate(() => window.__lanterna.version));
 
   const state = () => page.evaluate(() => window.__lanterna.getState());
   const els = () => state().then((s) => s.deck.slides[s.index].elements);

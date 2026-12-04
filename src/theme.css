@@ -356,13 +356,24 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 .present-frame { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .present-canvas { display: block; box-shadow: 0 30px 120px rgba(0,0,0,.55); }
 .present-canvas.transition-fade { animation: presFade .32s ease both; }
-.present-canvas.transition-push { animation: presPush .4s cubic-bezier(.2,.8,.2,1) both; }
-.present-canvas.transition-wipe { animation: presWipe .42s ease both; }
-.present-canvas.transition-reveal { animation: presReveal .42s ease both; }
+.present-canvas.transition-none { animation: none; }
+.present-canvas.transition-push[data-dir="up"] { animation: presPushUp .4s cubic-bezier(.2,.8,.2,1) both; }
+.present-canvas.transition-push[data-dir="down"] { animation: presPushDown .4s cubic-bezier(.2,.8,.2,1) both; }
+.present-canvas.transition-push[data-dir="left"] { animation: presPushLeft .4s cubic-bezier(.2,.8,.2,1) both; }
+.present-canvas.transition-push[data-dir="right"] { animation: presPushRight .4s cubic-bezier(.2,.8,.2,1) both; }
+.present-canvas.transition-wipe[data-dir="up"] { animation: presWipeUp .42s ease both; }
+.present-canvas.transition-wipe[data-dir="down"] { animation: presWipeDown .42s ease both; }
+.present-canvas.transition-wipe[data-dir="left"] { animation: presWipeLeft .42s ease both; }
+.present-canvas.transition-wipe[data-dir="right"] { animation: presWipeRight .42s ease both; }
 @keyframes presFade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes presPush { from { transform: translateX(6%); opacity: .25; } to { transform: none; opacity: 1; } }
-@keyframes presWipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
-@keyframes presReveal { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes presPushUp { from { transform: translateY(60%); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes presPushDown { from { transform: translateY(-60%); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes presPushLeft { from { transform: translateX(60%); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes presPushRight { from { transform: translateX(-60%); opacity: .2; } to { transform: none; opacity: 1; } }
+@keyframes presWipeUp { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes presWipeDown { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes presWipeLeft { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes presWipeRight { from { clip-path: inset(0 0 0 100%); } to { clip-path: inset(0 0 0 0); } }
 .blank { position: absolute; inset: 0; z-index: 20; }
 .blank.black { background: #000; }
 .blank.white { background: #fff; }
@@ -375,6 +386,8 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 .present-hud button.active { background: rgba(255,59,48,.24); border-color: rgba(255,59,48,.6); color: #fff; }
 .present-hud kbd { font-size: 9px; opacity: .55; margin-left: 3px; }
 .hud-sep { opacity: .4; }
+.hud-rec { color: #ff6b6b; font-weight: 600; }
+.hud-rec::before { content: "●"; margin-right: 4px; font-size: 8px; }
 .speaker-panel { position: absolute; right: 22px; top: 22px; bottom: 70px; width: 302px; background: rgba(20,20,22,.92); border: 1px solid rgba(255,255,255,.12); border-radius: 14px; color: #eee; padding: 14px; z-index: 45; display: flex; flex-direction: column; gap: 12px; cursor: default; box-shadow: 0 24px 60px rgba(0,0,0,.4); }
 .speaker-head { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #bbb; }
 .speaker-clock { margin-left: auto; font-family: "Cascadia Code", monospace; font-size: 15px; color: #fff; }

@@ -18,6 +18,7 @@ struct Package {
     deck: Option<Value>,
     native: bool,
     notes_list: Vec<String>,
+    transitions: Vec<Value>,
 }
 
 pub fn run_stdio() -> i32 {
@@ -115,7 +116,7 @@ fn call(name: &str, arguments: &Value) -> Result<Value, String> {
         "lanterna_deck_json" => Ok(package.deck.clone().unwrap_or_else(|| json!({
             "title": package.title,
             "imported": true,
-            "slides": package.notes_list.iter().map(|note| json!({ "notes": note })).collect::<Vec<Value>>(),
+            "slides": package.notes_list.iter().zip(&package.transitions).map(|(note, transition)| json!({ "notes": note, "transition": transition })).collect::<Vec<Value>>(),
         }))),
         _ => Err(format!("未知工具：{name}")),
     }
@@ -154,6 +155,29 @@ fn slide_notes_for_index(zip: &mut zip::ZipArchive<std::fs::File>, index: usize)
         .to_string()
 }
 
+fn transition_of(xml: &str) -> Value {
+    let dir_name = |dir: &str| match dir { "u" => "up", "d" => "down", "l" => "left", "r" => "right", _ => "right" };
+    if xml.contains("<p:fade") { return json!({ "kind": "fade", "direction": null }); }
+    if let Some(pos) = xml.find("<p:push") {
+        let chunk = &xml[pos..(pos + 120).min(xml.len())];
+        let dir = chunk.split("dir=\"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("r");
+        return json!({ "kind": "push", "direction": dir_name(dir) });
+    }
+    if let Some(pos) = xml.find("<p:wipe") {
+        let chunk = &xml[pos..(pos + 120).min(xml.len())];
+        let dir = chunk.split("dir=\"").nth(1).and_then(|rest| rest.split('"').next()).unwrap_or("r");
+        return json!({ "kind": "wipe", "direction": dir_name(dir) });
+    }
+    json!({ "kind": "none", "direction": null })
+}
+
+fn normalize_slide_transition(slide: &mut Value) {
+    let kind = slide.get("transition").and_then(Value::as_str).unwrap_or("none");
+    let mut direction = slide.get("transitionDir").and_then(Value::as_str);
+    if kind != "push" && kind != "wipe" { direction = None; }
+    slide["transition"] = json!({ "kind": kind, "direction": direction });
+}
+
 fn load(path: String) -> Result<Package, String> {
     let target = Path::new(&path);
     if !target.is_absolute() {
@@ -165,6 +189,7 @@ fn load(path: String) -> Result<Package, String> {
     let mut slides = 0usize;
     let mut deck = None;
     let mut notes_list: Vec<String> = Vec::new();
+    let mut transitions: Vec<Value> = Vec::new();
     if let Ok(mut part) = zip.by_name("ppt/lanterna.xml") {
         let mut xml = String::new();
         use std::io::Read;
@@ -173,7 +198,7 @@ fn load(path: String) -> Result<Package, String> {
             if let Some(node) = doc.descendants().find(|node| node.tag_name().name() == "lanterna") {
                 let encoded = node.text().unwrap_or("").trim();
                 if let Ok(bytes) = STANDARD.decode(encoded.as_bytes()) {
-                    if let Ok(value) = serde_json::from_slice::<Value>(&bytes) {
+                    if let Ok(mut value) = serde_json::from_slice::<Value>(&bytes) {
                         slides = value.get("slides").and_then(Value::as_array).map(|items| items.len()).unwrap_or(0);
                         if let Some(items) = value.get("slides").and_then(Value::as_array) {
                             for slide in items {
@@ -193,8 +218,15 @@ fn load(path: String) -> Result<Package, String> {
                                     slide_notes = notes.trim().to_string();
                                 }
                                 notes_list.push(slide_notes);
+                                transitions.push(json!({
+                                    "kind": slide.get("transition").and_then(Value::as_str).unwrap_or("none"),
+                                    "direction": slide.get("transitionDir").and_then(Value::as_str)
+                                }));
                                 text.push_str("\n---\n");
                             }
+                        }
+                        if let Some(items) = value.get_mut("slides").and_then(Value::as_array_mut) {
+                            for slide in items { normalize_slide_transition(slide); }
                         }
                         deck = Some(value);
                     }
@@ -223,6 +255,7 @@ fn load(path: String) -> Result<Package, String> {
             let notes = slide_notes_for_index(&mut zip, index);
             if !notes.is_empty() { text.push_str(&notes); text.push('\n'); }
             notes_list.push(notes);
+            transitions.push(transition_of(&xml));
             text.push_str("\n---\n");
         }
     }
@@ -233,7 +266,7 @@ fn load(path: String) -> Result<Package, String> {
         .unwrap_or(0);
     let notes = notes_list.iter().filter(|note| !note.trim().is_empty()).count();
     let native = deck.is_some();
-    Ok(Package { path, title, slides, elements, notes, text, deck, native, notes_list })
+    Ok(Package { path, title, slides, elements, notes, text, deck, native, notes_list, transitions })
 }
 
 fn info(package: &Package) -> Value {

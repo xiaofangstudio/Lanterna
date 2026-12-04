@@ -7,7 +7,7 @@ import { Inspector } from "./components/Inspector";
 import { Present } from "./components/Present";
 import { Thumbnails } from "./components/Thumbnails";
 import { Welcome } from "./components/Welcome";
-import type { AnimKind, Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "./lib/model";
+import type { AnimKind, Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "./lib/model";
 import { THEMES, cloneDeck, cloneSlide, freshDeck, layoutSlide, themeOf, uid } from "./lib/model";
 import { buildHandoutHtml, buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
 import { deckToPptx, pptxToDeck } from "./lib/pptx";
@@ -32,8 +32,13 @@ const shapeOptions: { shape: SlideElement["shape"]; label: string; glyph: string
 ];
 
 const transitionOptions: { id: TransitionKind; label: string }[] = [
-  { id: "fade", label: "淡入" }, { id: "push", label: "推进" }, { id: "wipe", label: "擦除" },
-  { id: "reveal", label: "揭开" }, { id: "none", label: "无切换" },
+  { id: "fade", label: "淡出" }, { id: "push", label: "推进" }, { id: "wipe", label: "擦除" },
+  { id: "none", label: "无" },
+];
+
+const transitionDirOptions: { id: TransitionDirection; label: string }[] = [
+  { id: "up", label: "向上" }, { id: "down", label: "向下" },
+  { id: "left", label: "向左" }, { id: "right", label: "向右" },
 ];
 
 const ribbonTabs = [
@@ -93,6 +98,8 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     zoomOut: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4M5 7h4" /></>,
     fit: <><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" /></>,
     columns: <><rect x="2" y="3" width="12" height="10" rx="1" /><path d="M5 3v10" /></>,
+    clock: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
+    loop: <><path d="M3 8a4 4 0 0 1 4-4h5M10 2l2 2-2 2" /><path d="M13 8a4 4 0 0 1-4 4H4M6 14l-2-2 2-2" /></>,
   };
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} className="icon" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -187,7 +194,7 @@ export default function App() {
   const [busy, setBusy] = useState<Busy>(null);
   const [toast, setToast] = useState<Toast>(null);
   const [menu, setMenu] = useState<string | null>(null);
-  const [present, setPresent] = useState<{ start: number } | null>(null);
+  const [present, setPresent] = useState<{ start: number; rehearse?: boolean } | null>(null);
   const [presenterLabel, setPresenterLabel] = useState<string | null>(null);
   const presenterWindowRef = useRef<WebviewWindow | null>(null);
   const presenterSeq = useRef(0);
@@ -694,9 +701,10 @@ export default function App() {
     setMenu(null);
   };
 
-  const applyTransitionAll = (transition: TransitionKind) => {
+  const applyTransitionAll = (transition: TransitionKind, transitionDir?: TransitionDirection) => {
     pushHistory("transition-all");
-    updateDeck((current) => ({ ...current, slides: current.slides.map((item) => ({ ...item, transition })) }));
+    const dir = transition === "push" || transition === "wipe" ? transitionDir : undefined;
+    updateDeck((current) => ({ ...current, slides: current.slides.map((item) => ({ ...item, transition, transitionDir: dir })) }));
   };
 
   const setSelectedAnimation = (kind: AnimKind | "none") => {
@@ -816,16 +824,30 @@ export default function App() {
     }
   };
 
-  const startPresent = (start: number) => {
-    setPresent({ start });
+  const startPresent = (start: number, rehearse = false) => {
+    setPresent({ start, rehearse });
     openPresenterView();
     document.documentElement.requestFullscreen?.().catch(() => undefined);
   };
 
   const endPresent = () => {
+    if (present?.rehearse) {
+      const summary = (window as unknown as { __presenterSummary?: { perSlideMs?: number[] } }).__presenterSummary;
+      const times = summary?.perSlideMs ?? [];
+      if (times.length) {
+        pushHistory("rehearse");
+        updateDeck((current) => ({
+          ...current,
+          useTimings: true,
+          slides: current.slides.map((item, at) => ({ ...item, durationSec: Math.max(1, Math.round((times[at] ?? 0) / 1000)) })),
+        }), "rehearse");
+        notify("排练完成：已记录每页时长，放映会按计时自动前进");
+      }
+      delete (window as unknown as { __presenterSummary?: unknown }).__presenterSummary;
+    }
     setPresent(null);
-    const window = presenterWindowRef.current;
-    const label = window?.label;
+    const presenterWindow = presenterWindowRef.current;
+    const label = presenterWindow?.label;
     presenterWindowRef.current = null;
     setPresenterLabel(null);
     if (label) void closePresenter(label).catch(() => undefined);
@@ -834,7 +856,7 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.6.0",
+      version: "1.8.0",
       getState: () => ({
         screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
         alignBaseline, presenting: !!present, findOpen,
@@ -881,10 +903,21 @@ export default function App() {
       setBackground: (color?: string) => patchSlide({ background: color }),
       setNotes: (text: string) => patchSlide({ notes: text }),
       toggleNotes: () => setNotesOpen((value) => !value),
-      setTransition: (transition: TransitionKind) => patchSlide({ transition }),
+      setTransition: (transition: TransitionKind) => patchSlide({ transition, transitionDir: transition === "push" || transition === "wipe" ? slide.transitionDir : undefined }),
+      setTransitionDir: (transitionDir: TransitionDirection) => patchSlide({ transitionDir }),
+      applyTransitionAll: (transition: TransitionKind, transitionDir?: TransitionDirection) => applyTransitionAll(transition, transitionDir),
       setTheme: (themeId: ThemeId) => applyTheme(themeId),
       applyLayout,
-      present: (at = 0) => startPresent(at),
+      present: (at = 0, rehearse = false) => startPresent(at, rehearse),
+      setTimings: (seconds: number[]) => {
+        pushHistory("timings");
+        updateDeck((current) => ({
+          ...current,
+          slides: current.slides.map((item, at) => ({ ...item, durationSec: Math.max(0, Math.round(seconds[at] ?? 0)) || undefined })),
+        }), "timings");
+      },
+      setUseTimings: (value: boolean) => patchDeck({ useTimings: value }),
+      setLoop: (value: boolean) => patchDeck({ loop: value }),
       exitPresent: endPresent,
       closePresenter: () => {
         const label = presenterWindowRef.current?.label;
@@ -913,7 +946,7 @@ export default function App() {
   }, [screen, path, dirty, index, selectedIds, selectedId, selectionBbox, alignBaseline, present, deck, historyTick, findOpen]);
 
   if (present && deck.slides[present.start]) {
-    return <Present deck={deck} start={present.start} presenterLabel={presenterLabel} onClose={endPresent} onShowPresenter={openPresenterView} />;
+    return <Present deck={deck} start={present.start} rehearse={present.rehearse} presenterLabel={presenterLabel} onClose={endPresent} onShowPresenter={openPresenterView} />;
   }
 
   if (screen === "welcome") {
@@ -1153,8 +1186,17 @@ export default function App() {
                   </button>
                 ))}
               </RibbonGroup>
+              {(slide?.transition === "push" || slide?.transition === "wipe") && (
+                <RibbonGroup label="方向">
+                  <div className="rb-stack horizontal">
+                    {transitionDirOptions.map((option) => (
+                      <button key={option.id} className={`rb-choice${slide.transitionDir === option.id ? " active" : ""}`} onClick={() => patchSlide({ transitionDir: option.id })}>{option.label}</button>
+                    ))}
+                  </div>
+                </RibbonGroup>
+              )}
               <RibbonGroup label="应用范围">
-                <RibbonAction variant="large" icon="transition" label="应用到全部" hint="把当前页的切换效果应用到所有页" onClick={() => slide && applyTransitionAll(slide.transition)} />
+                <RibbonAction variant="large" icon="transition" label="应用到全部" hint="把当前页的切换效果与方向应用到所有页" onClick={() => slide && applyTransitionAll(slide.transition, slide.transitionDir)} />
               </RibbonGroup>
             </>
           )}
@@ -1199,10 +1241,19 @@ export default function App() {
                 <RibbonAction variant="large" icon="screen" label="从当前页" hint="Shift+F5" onClick={() => startPresent(index)} />
                 <RibbonAction variant="large" icon="speaker" label="讲者视图" onClick={() => startPresent(index)} />
               </RibbonGroup>
+              <RibbonGroup label="排练与计时">
+                <RibbonAction variant="large" icon="clock" label="排练计时" hint="放映一遍，自动记录每页停留时间" onClick={() => startPresent(0, true)} />
+                <RibbonAction variant="large" icon="clock" label="使用计时" active={Boolean(deck.useTimings)} hint="按排练得到的时长自动翻页" onClick={() => patchDeck({ useTimings: !deck.useTimings })} />
+                <RibbonAction variant="large" icon="loop" label="循环放映" active={Boolean(deck.loop)} hint="播完最后一页自动回到第一页" onClick={() => patchDeck({ loop: !deck.loop })} />
+              </RibbonGroup>
               <RibbonGroup label="放映设置">
                 <div className="rb-stack horizontal">
                   <button className={`rb-choice${deck.showSlideNumber ? " active" : ""}`} onClick={() => patchDeck({ showSlideNumber: !deck.showSlideNumber })}>页码 {deck.showSlideNumber ? "开" : "关"}</button>
                   <button className={`rb-choice${notesOpen ? " active" : ""}`} onClick={() => setNotesOpen((value) => !value)}>备注 {notesOpen ? "开" : "关"}</button>
+                </div>
+                <div className="rb-stats">
+                  <span>已记录 <b>{deck.slides.filter((item) => item.durationSec).length}</b> / {deck.slides.length} 页</span>
+                  <span>总时长 <b>{(() => { const total = deck.slides.reduce((sum, item) => sum + (item.durationSec ?? 0), 0); return total >= 60 ? Math.round(total / 60) : total; })()}</b> {deck.slides.reduce((sum, item) => sum + (item.durationSec ?? 0), 0) >= 60 ? "分" : "秒"}</span>
                 </div>
               </RibbonGroup>
               <RibbonGroup label="输出">

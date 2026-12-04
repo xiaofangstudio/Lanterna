@@ -1,6 +1,6 @@
 # Lanterna 构建与验收
 
-> Papyra 办公套件之四 · 演示文稿 · 版本 `1.6.0` · 2026-11-29
+> Papyra 办公套件之四 · 演示文稿 · 版本 `1.7.0` · 2026-12-04
 
 ## 一 环境
 
@@ -160,6 +160,19 @@ npx tauri build
 - 1.6 端到端：`e2e-1.6.mjs` 41 PASS / 0 FAIL；回归 `e2e-1.5.mjs` 28、`mcp-test.mjs` 13，0 FAIL；历史回归 `e2e-1.0.mjs` 47、`e2e-1.2.mjs` 23、`e2e-1.3.mjs` 25、`e2e-1.4.mjs` 29、`e2e-features.mjs` 5。
 - 计时口径：内部毫秒，取整只在显示层；总计时 = 逐页计时之和，无独立起点，暂停不计入任何一页。
 
+1.7.0 实际结果：
+
+| 产物 | 大小 | SHA-256 |
+| --- | --- | --- |
+| `src-tauri/target/release/lanterna.exe` → `Lanterna.exe` | 3,705,344 B | `7745EFA71256B80BA0408C7D034494047FAA2215E2EB0E4EDA39A901394E1379` |
+| `Lanterna_1.7.0_x64-setup.exe` | 1,473,029 B | `9D41FF2A718111A9EB8101EFE7F48D94B15F790C8CA5056C436D60BA258A143B` |
+| `Lanterna-1.7.0-portable-win64.zip` | 1,709,557 B | `D7032324251B4C18FA7D0E52E0471FB4E29E8E885A6D0E428C6F0D9BC48434DB` |
+
+- 前端 `npm run build`：62 modules，主包 502.29 kB（gzip 163.81 kB），presenter JS 159.16 kB（gzip 52.31 kB）。
+- 构建日志 `review-1.7/build-release-1.7.log`；Rust release 1m 39s（CARGO_BUILD_JOBS=2），NSIS 安装包 1.40 MiB。
+- 1.7 端到端：`e2e-1.7.mjs` 18 PASS / 0 FAIL；回归 `e2e-1.0.mjs` 47、`e2e-1.2.mjs` 23、`e2e-1.3.mjs` 25、`e2e-1.4.mjs` 29、`e2e-1.5.mjs` 28、`e2e-1.6.mjs` 41、`e2e-features.mjs` 5、`mcp-test.mjs` 15，0 FAIL；`cargo test` 0 failed。
+- 切换效果：fade / push / wipe / none，push/wipe 带方向；落盘标准 `p:transition`，COM `EntryEffect` 逐页对齐，MCP 每页 `transition: { kind, direction }`。
+
 ## 五 安装烟测
 
 ```powershell
@@ -240,6 +253,19 @@ $install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.6\install-smoke'
 - FileVersion / ProductVersion `1.6.0`，ProductName `Lanterna`，Company `fangstudio`。
 - 安装版 exe SHA-256 `F5FBBA6C42E3A8185DB32D1B5219963A7570834D00029271F517733C515D405F`（NSIS 写 bundle 信息后与发布件不同，属正常）。
 - 便携包解压后 `Lanterna.exe` SHA-256 `5D7EB6CFF745505C0F433906DC509ED85B83873A03ABB31984742170A262E58D`，与发布件一致。
+
+1.7.0 安装复验：
+
+```powershell
+$install='D:\20533\deskbox\fangwork\Papyra\Lanterna\review-1.7\install-smoke'
+.\Lanterna_1.7.0_x64-setup.exe /S /D=$install
+```
+
+- 退出码 0；全新目录安装。
+- `lanterna.exe` 3,705,344 B、`uninstall.exe` 79,454 B、`LICENSE` 1,090 B。
+- FileVersion / ProductVersion `1.7.0`，ProductName `Lanterna`，Company `fangstudio`。
+- 安装版 exe SHA-256 `70CAC7DDC4CD21A0C1F824F016BFA3024C10C4F003C292FF81332AC570A41809`（NSIS 写 bundle 信息后与发布件不同，属正常）。
+- 便携包解压后 `Lanterna.exe` SHA-256 `7745EFA71256B80BA0408C7D034494047FAA2215E2EB0E4EDA39A901394E1379`，与发布件一致。
 
 ## 六 便携包
 

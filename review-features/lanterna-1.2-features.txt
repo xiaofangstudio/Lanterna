@@ -7,11 +7,11 @@ PASS 顶部显示当前尺寸 — 赤陶 · 960×720
 PASS 对象旋转 30° 写入状态 — 30
 PASS 选中框跟随旋转且不再显示缩放柄 — rotate(30deg) handles=0
 PASS 右对齐按当前画布宽度落位 — x=160 width=960 w=800
-PASS 置于底层把对象排到第一位 — el-mx1pkxav-mrv9
-PASS 置于顶层把对象排到最后 — el-mx1pkxav-mrv9
+PASS 置于底层把对象排到第一位 — el-mx8y5ctk-tghp
+PASS 置于顶层把对象排到最后 — el-mx8y5ctk-tghp
 PASS 页码开关写入演示
 PASS 页脚写入演示 — 小方工作室 · Lanterna 1.2
-PASS 导出 4:3 .pptx — 22419 B
+PASS 导出 4:3 .pptx — 22488 B
 PASS pptx 页面尺寸为 4:3 — 12191695×9143771 <p:sldSz cx="12191695" cy="9143771"/>
 PASS pptx 写入页脚
 PASS pptx 写入页码

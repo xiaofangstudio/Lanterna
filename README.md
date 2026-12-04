@@ -1,6 +1,6 @@
 # Lanterna · 小方工作室演示文稿
 
-> **小方工作室 · 出品** ｜ 立项规格 `v1.0` ｜ 2026-11-22 ｜ **状态：1.6.0 已发布（2026-11-29）**
+> **小方工作室 · 出品** ｜ 立项规格 `v1.0` ｜ 2026-11-22 ｜ **状态：1.8.0 已发布（2026-12-04）**
 > 对标 Microsoft PowerPoint ｜ 全中文 ｜ 本地优先 ｜ 零账号 ｜ 零 AI ｜ MIT
 > **Papyra 办公套件四件套之四**（四件里自研量最大，故排最后）
 > 套件分色：Penna 靛蓝 · Soroban 翠绿 · **Lanterna 橙红** · Voluma 绛红
@@ -557,4 +557,65 @@ screen and lines in 64px white stroke art, round caps and joins, no text.
 - 排练计时在放映会话内统计，不落盘；结束后给出总时长与逐页明细。
 - 分布按对象边距（间隙）相等计算；选中不足 3 个对象时禁用。
 
-*小方工作室 · Lanterna 1.6.0 · 备注与讲者 HUD 版 ｜ 2026-11-29*
+## 十八 1.7.0 幻灯片切换效果（2026-12-04）
+
+### 18.1 新能力
+
+- **三类切换 + 无切换**：每页可设淡出（fade）、推进（push，方向 上 / 下 / 左 / 右）、擦除（wipe，方向 上 / 下 / 左 / 右）、无（none）；功能区「切换」页与右侧 Inspector 均可设置，「应用到全部」把当前页效果与方向刷到所有页。
+- **标准 pptx `p:transition`**：导出在 `ppt/slides/slideN.xml` 写入 `<p:transition spd="med">` 下的 `p:fade` / `p:push dir` / `p:wipe dir`，无自定义部件、无自造后缀；普通 pptx 导入解析节点恢复 kind 与方向。
+- **放映真实播放**：淡出 = 透明度淡入，推进 = 按方向位移滑入，擦除 = 按方向裁切展开；E2E 切页后读取 computed transform / clip-path / opacity 断言位移与裁切真实发生，不只看类名。
+- **COM 逐页对齐**：`SlideShowTransition.EntryEffect` 与设置一致；MCP `lanterna_deck_json` 每页返回 `transition: { kind, direction }`。
+
+### 18.2 验收
+
+| 项 | 结果 |
+| --- | --- |
+| 前端构建 | `npm run build` PASS，62 modules，主包 **502.29 kB**（gzip 163.81 kB），presenter JS 159.16 kB（gzip 52.31 kB） |
+| Rust 测试 | `cargo test` 0 failed |
+| 1.7 新功能烟测 | `scripts/e2e-1.7.mjs` **18 PASS / 0 FAIL**：fade / push·up / wipe·left → 解压断言 `p:transition` 节点属性 → 导入回读一致 → COM EntryEffect 逐页断言 → 应用到全部 → 放映观测位移与 clip-path |
+| 历史回归 | `e2e-1.0.mjs` 47、`e2e-1.2.mjs` 23、`e2e-1.3.mjs` 25、`e2e-1.4.mjs` 29、`e2e-1.5.mjs` 28、`e2e-1.6.mjs` 41、`e2e-features.mjs` 5、`mcp-test.mjs` 15，全部 0 FAIL |
+| 截图 | `review-1.7/lanterna-1.7-1600.png`（1600×1000，切换面板三类 + 方向 + 应用到全部）、`review-1.7/lanterna-1.7-900.png`（900×760，Inspector 推进 + 方向）、`lanterna-1.7-push.png` / `lanterna-1.7-wipe.png`（放映过渡帧） |
+| 欢迎页版本 | 右上角显示 `v1.7.0` |
+
+### 18.3 发布件
+
+| 文件 | 大小 | SHA-256 |
+| --- | ---: | --- |
+| `Lanterna.exe` | 3,705,344 B | `7745EFA71256B80BA0408C7D034494047FAA2215E2EB0E4EDA39A901394E1379` |
+| `Lanterna_1.7.0_x64-setup.exe` | 1,473,029 B | `9D41FF2A718111A9EB8101EFE7F48D94B15F790C8CA5056C436D60BA258A143B` |
+| `Lanterna-1.7.0-portable-win64.zip` | 1,709,557 B | `D7032324251B4C18FA7D0E52E0471FB4E29E8E885A6D0E428C6F0D9BC48434DB` |
+
+- 校验和：根目录 `release-lanterna-1.7.0.sha256`，产品目录 `release-1.7.0.sha256`；发布说明 `release-notes-lanterna-1.7.0.md`。
+- 安装版静默安装退出码 0，FileVersion / ProductVersion `1.7.0`；安装版 exe SHA-256 `70CAC7DDC4CD21A0C1F824F016BFA3024C10C4F003C292FF81332AC570A41809`（NSIS 写 bundle 信息后与发布件不同，属正常）；便携包解压 exe 哈希与发布件一致。
+
+### 18.4 边界
+
+- 方向仅对推进 / 擦除有意义；淡出与无切换导出不写方向属性。
+- 过渡时长沿用中速档位；MCP 只读，不提供写入切换的文件型工具。
+
+## 十九 1.8.0 排练计时与循环放映（2026-12-04）
+
+### 19.1 新能力
+
+- **放映页签**：新增「排练计时 / 使用计时 / 循环放映」三组开关，Inspector 与放映 HUD 同步回填当前状态。
+- **逐页计时写入 pptx**：每页时长写入 `ppt/slides/slideN.xml` 的 `<p:transition advTm="毫秒">`，导入按 `advTm` 回读每页秒数；不再只是会话内统计。
+- **排练计时**：进入放映后开始逐页计时，HUD 显示「排练中」与本页耗时；结束排练自动开启「使用计时」，并把每页时长写回。
+- **使用计时放映**：按已存每页时长自动翻页，HUD 显示「本页 Ns」；循环放映到末页后回到第一页继续。
+- **导入回读**：普通 pptx 导入恢复每页时长与使用计时 / 循环开关，导出与导入往返一致。
+
+### 19.2 验收
+
+| 项 | 结果 |
+| --- | --- |
+| 1.8 新功能烟测 | `scripts/e2e-1.8.mjs` 22 PASS / 0 FAIL：每页计时回填、使用计时 / 循环开关回填、放映页签三组控件、导出 `advTm` 逐页断言、改 3/4/5 秒后回读、使用计时自动翻页、排练 HUD 与结束自动启用、排练后逐页时长写回、排练退出放映态、三处 exe 版本与安装包、控制台 0 错误 |
+| 历史回归 | 1.0–1.7 各脚本与 MCP 15 项全部 0 FAIL |
+| 截图 | `review-1.8/1.8-show-tab.png`（放映页签）、`review-1.8/1.8-rehearse.png`（排练 HUD） |
+
+### 19.3 发布件
+
+- `Lanterna.exe`、`Lanterna_1.8.0_x64-setup.exe`（NSIS，未签名），校验值见 `release-1.8.0.sha256`。
+- 1.7.0 的便携包与安装包见 `release-notes-lanterna-1.7.0.md` 与 `release-1.7.0.sha256`。
+
+*小方工作室 · Lanterna 1.8.0 · 排练计时与循环放映 ｜ 2026-12-04*
+
+*小方工作室 · Lanterna 1.7.0 · 幻灯片切换效果版 ｜ 2026-12-04*

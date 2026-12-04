@@ -1,0 +1,23 @@
+PASS 版本 1.8.0 — 1.8.0
+PASS 每页计时回填 2s — [2,2,2]
+PASS 使用计时开关回填
+PASS 循环放映开关回填
+PASS 切到放映页签
+PASS 放映页签含排练计时/使用计时/循环放映
+PASS 导出 pptx 存在 — 21796 B
+PASS slide1 写入 advTm=2000 — <p:transition spd="med" advTm="2000">
+PASS slide2 写入 advTm=2000 — <p:transition spd="med" advTm="2000">
+PASS slide3 写入 advTm=2000 — <p:transition spd="med" advTm="2000">
+PASS slide1 advTm=3000 — 3000
+PASS slide2 advTm=4000 — 4000
+PASS slide3 advTm=5000 — 5000
+PASS 导入回读每页时长 3/4/5 — [3,4,5]
+PASS 使用计时后自动翻到第二页 — {"index":1,"total":3}
+PASS 放映 HUD 显示本页计时 — 2 / 3·00:02·本页 2s激光笔 L讲者窗口暂停黑屏白屏退出
+PASS 排练时 HUD 显示排练中 — 1 / 3·00:00·排练中激光笔 L讲者窗口暂停黑屏白屏退出
+PASS 排练结束自动开启使用计时
+PASS 排练结束每页都写入时长 — [3,1,1]
+PASS 排练计时退出放映态
+PASS 三处 exe 版本 1.8.0 — ["1.8.0","1.8.0","1.8.0"]
+PASS 安装包存在
+PASS 控制台 0 错误

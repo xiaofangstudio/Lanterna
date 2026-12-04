@@ -33,7 +33,7 @@ try {
     await page.waitForSelector(".ribbon-tabs", { timeout: 15000 });
   }
   log("STEP ready");
-  check("版本 1.6.0", (await page.evaluate(() => window.__lanterna.version)) === "1.6.0", await page.evaluate(() => window.__lanterna.version));
+  check("版本 1.7.0", (await page.evaluate(() => window.__lanterna.version)) === "1.7.0", await page.evaluate(() => window.__lanterna.version));
 
   const tab = async (name) => {
     const found = await page.evaluate((target) => {

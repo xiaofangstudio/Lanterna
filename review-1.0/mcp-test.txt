@@ -1,5 +1,5 @@
-Lanterna MCP · PASS 13 / FAIL 0
-PASS MCP initialize · 1.6.0
+Lanterna MCP · PASS 15 / FAIL 0
+PASS MCP initialize · 1.7.0
 PASS MCP tools/list 4 · 4
 PASS MCP 工具名
 PASS MCP 原生识别 · {"chars":116,"elements":17,"native":true,"notes":1,"path":"D:\\20533\\deskbox\\fangwork\\Papyra\\Lanterna\\review-1.0\\M15-e2e.pptx","slides":3,"title":"未命名演示"}
@@ -12,3 +12,5 @@ PASS MCP 原生 deck 备注字段可读 · |这一页讲三件事：画布、主
 PASS MCP 普通包不冒充原生 · {"chars":73,"elements":0,"native":false,"notes":2,"path":"D:\\20533\\deskbox\\fangwork\\Papyra\\Lanterna\\review-1.0\\M15-standard.pptx","slides":2,"title":"M15-standard"}
 PASS MCP 普通包页数 · 2
 PASS MCP 普通包 deck 按页映射备注 · ["1","2"]
+PASS MCP 每页返回 transition 字段 · [{"direction":null,"kind":"fade"},{"direction":"up","kind":"push"},{"direction":"left","kind":"wipe"}]
+PASS MCP 切换 kind/direction 一致 · [{"direction":null,"kind":"fade"},{"direction":"up","kind":"push"},{"direction":"left","kind":"wipe"}]

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { AnimKind, Deck, ImageFit, LayoutKind, Slide, SlideElement, ThemeId, TransitionKind } from "../lib/model";
+import type { AnimKind, Deck, ImageFit, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "../lib/model";
 import { THEMES } from "../lib/model";
 import { orderedAnimated } from "../lib/render";
 import { tableSize } from "../lib/search";
@@ -32,8 +32,13 @@ type Props = {
 };
 
 const TRANSITIONS: { id: TransitionKind; label: string }[] = [
-  { id: "fade", label: "淡入" }, { id: "push", label: "推进" }, { id: "wipe", label: "擦除" },
-  { id: "reveal", label: "揭开" }, { id: "none", label: "无" },
+  { id: "fade", label: "淡出" }, { id: "push", label: "推进" }, { id: "wipe", label: "擦除" },
+  { id: "none", label: "无" },
+];
+
+const TRANSITION_DIRS: { id: TransitionDirection; label: string }[] = [
+  { id: "up", label: "向上" }, { id: "down", label: "向下" },
+  { id: "left", label: "向左" }, { id: "right", label: "向右" },
 ];
 
 const LAYOUTS: { id: LayoutKind; label: string }[] = [
@@ -175,6 +180,13 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                   {TRANSITIONS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
                 </select>
               </label>
+              {(slide.transition === "push" || slide.transition === "wipe") && (
+                <label className="field"><span>方向</span>
+                  <select value={slide.transitionDir ?? "right"} onChange={(event) => onPatchSlide({ transitionDir: event.target.value as TransitionDirection })}>
+                    {TRANSITION_DIRS.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select>
+                </label>
+              )}
             </section>
             <section className="inspector-section">
               <h4>主题换肤</h4>
