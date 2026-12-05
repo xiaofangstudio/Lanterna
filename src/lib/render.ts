@@ -1,4 +1,4 @@
-import type { Deck, Slide, SlideElement, Theme } from "./model";
+﻿import type { Deck, Slide, SlideElement, Theme } from "./model";
 import { themeOf } from "./model";
 
 const imageCache = new Map<string, HTMLImageElement>();
@@ -153,7 +153,7 @@ function drawShape(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
 }
 
 function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: Theme) {
-  const rows = element.rows ?? [["表头 1", "表头 2"], ["内容", "内容"]];
+  const rows = element.rows ?? [["琛ㄥご 1", "琛ㄥご 2"], ["鍐呭", "鍐呭"]];
   const count = Math.max(1, rows.length);
   const cols = Math.max(1, ...rows.map((row) => row.length));
   const rh = element.h / count;
@@ -235,6 +235,7 @@ export type DrawOptions = {
   pageNumber?: number;
   totalPages?: number;
   showSlideNumber?: boolean;
+  numberStart?: number;
   footer?: string;
 };
 
@@ -290,8 +291,9 @@ function drawChrome(ctx: CanvasRenderingContext2D, theme: Theme, options: DrawOp
     ctx.fillText(options.footer, 40, height - 26, Math.max(80, width * 0.55));
   }
   if (options.showSlideNumber && options.pageNumber) {
+    const displayNo = options.pageNumber + (options.numberStart ?? 1) - 1;
     ctx.textAlign = "right";
-    const label = options.totalPages ? `${options.pageNumber} / ${options.totalPages}` : String(options.pageNumber);
+    const label = options.totalPages ? `${displayNo} / ${options.totalPages}` : String(displayNo);
     ctx.fillText(label, width - 40, height - 26);
   }
   ctx.restore();
@@ -325,6 +327,7 @@ export function drawDeckSlide(deck: Deck, index: number, canvas: HTMLCanvasEleme
     pageNumber: options.pageNumber ?? index + 1,
     totalPages: options.totalPages ?? deck.slides.length,
     showSlideNumber: options.showSlideNumber ?? deck.showSlideNumber,
+    numberStart: options.numberStart ?? deck.numberStart,
     footer: options.footer ?? deck.footer,
   });
 }
@@ -379,7 +382,7 @@ export function nextAnimated(slide: Slide, current: number): number {
   return slide.elements.length;
 }
 
-/** 按 animation.order 升序排列出现动画；顺序相同则按图层先后。 */
+/** 鎸?animation.order 鍗囧簭鎺掑垪鍑虹幇鍔ㄧ敾锛涢『搴忕浉鍚屽垯鎸夊浘灞傚厛鍚庛€?*/
 export function orderedAnimated(slide: Slide): SlideElement[] {
   return slide.elements
     .map((element, index) => ({ element, index }))
@@ -393,3 +396,4 @@ export function htmlEscape(value: string): string {
 }
 
 export { hexToRgba };
+

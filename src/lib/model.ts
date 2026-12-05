@@ -62,6 +62,7 @@ export type Slide = {
   background?: string;
   notes: string;
   durationSec?: number;
+  hidden?: boolean;
   elements: SlideElement[];
 };
 
@@ -72,6 +73,7 @@ export type Deck = {
   width: number;
   height: number;
   showSlideNumber?: boolean;
+  numberStart?: number;
   footer?: string;
   useTimings?: boolean;
   loop?: boolean;

@@ -79,16 +79,28 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
     onClose();
   };
 
+  const nextVisible = (from: number): number => {
+    for (let i = from + 1; i < deck.slides.length; i += 1) if (!deck.slides[i].hidden) return i;
+    return -1;
+  };
+  const prevVisible = (from: number): number => {
+    for (let i = from - 1; i >= 0; i -= 1) if (!deck.slides[i].hidden) return i;
+    return -1;
+  };
+  const firstVisible = () => deck.slides.findIndex((s) => !s.hidden);
+
   const advance = () => {
     if (step < animatedCount(slide)) { setStep(step + 1); return; }
-    if (index < deck.slides.length - 1) { setIndex(index + 1); setStep(0); setPhase("run"); }
-    else if (deck.loop) { setIndex(0); setStep(0); setPhase("run"); }
+    const next = nextVisible(index);
+    if (next >= 0) { setIndex(next); setStep(0); setPhase("run"); }
+    else if (deck.loop) { const first = firstVisible(); if (first >= 0) { setIndex(first); setStep(0); setPhase("run"); } }
   };
   const back = () => {
     if (step > 0) { setStep(step - 1); return; }
-    if (index > 0) {
-      const previous = deck.slides[index - 1];
-      setIndex(index - 1);
+    const prev = prevVisible(index);
+    if (prev >= 0) {
+      const previous = deck.slides[prev];
+      setIndex(prev);
       setStep(animatedCount(previous));
       setPhase("run");
     }
@@ -155,9 +167,12 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
       } else if (event.key === "s" || event.key === "S") {
         onShowPresenter();
       } else if (event.key === "Home") {
-        setIndex(0); setStep(0);
+        const first = deck.slides.findIndex((s) => !s.hidden);
+        setIndex(first >= 0 ? first : 0); setStep(0);
       } else if (event.key === "End") {
-        setIndex(deck.slides.length - 1); setStep(0);
+        let last = deck.slides.length - 1;
+        while (last > 0 && deck.slides[last].hidden) last -= 1;
+        setIndex(last); setStep(0);
       }
     };
     window.addEventListener("keydown", onKey);

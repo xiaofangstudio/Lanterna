@@ -470,3 +470,18 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 .find-context { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .find-more { font-size: 10px; color: var(--text-2); padding: 3px 7px; }
 @media (max-width: 700px) { .find-fields { grid-template-columns: 1fr; } .find-panel { top: 48px; } }
+
+/* RIBBON-FIT: 功能区换行，不让按钮被裁在边缘 */
+.editor-header { grid-template-rows: 36px 27px auto; }
+.ribbon { flex-wrap: wrap; overflow-x: hidden; overflow-y: auto; max-height: 176px; row-gap: 2px; }
+.ribbon-group { flex: 0 0 auto; }
+
+/* RIBBON-FIT v2: 功能区按内容增高，按钮不被裁 */
+.editor-header { grid-template-rows: 36px 27px auto; }
+.ribbon { display: flex; flex-wrap: wrap; align-content: flex-start; height: auto; max-height: none; overflow: visible; }
+
+/* 隐藏幻灯片 + 页码起始 */
+.thumb-item.is-hidden .thumb { opacity: .45; }
+.thumb-hidden { position: absolute; left: 34px; top: 6px; padding: 1px 5px; border-radius: 3px; background: var(--accent); color: #fff; font-size: 9px; line-height: 1.4; letter-spacing: .02em; }
+.rb-field { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--text-3); }
+.rb-input.num { width: 52px; }

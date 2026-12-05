@@ -49,7 +49,7 @@ export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicat
         {deck.slides.map((slide, slideIndex) => (
           <div
             key={slide.id}
-            className={`thumb-item${slideIndex === index ? " active" : ""}`}
+            className={`thumb-item${slideIndex === index ? " active" : ""}${slide.hidden ? " is-hidden" : ""}`}
             draggable
             onDragStart={(event) => event.dataTransfer.setData("text/lanterna", String(slideIndex))}
             onDragOver={(event) => event.preventDefault()}
@@ -66,6 +66,7 @@ export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicat
               <button title="复制" onClick={() => onDuplicate(slideIndex)}>⧉</button>
               <button title="删除" onClick={() => onDelete(slideIndex)}>×</button>
             </div>
+            {slide.hidden ? <span className="thumb-hidden">已隐藏</span> : null}
           </div>
         ))}
       </div>

@@ -1165,6 +1165,17 @@ export default function App() {
               <RibbonGroup label="页面元素">
                 <div className="rb-stack horizontal">
                   <button className={`rb-choice${deck.showSlideNumber ? " active" : ""}`} onClick={() => patchDeck({ showSlideNumber: !deck.showSlideNumber })}>页码 {deck.showSlideNumber ? "开" : "关"}</button>
+                  <label className="rb-field" title="第一页显示的页码">
+                    <span>起始</span>
+                    <input
+                      className="rb-input num"
+                      type="number"
+                      min={1}
+                      value={deck.numberStart ?? 1}
+                      aria-label="页码起始值"
+                      onChange={(event) => patchDeck({ numberStart: Math.max(1, Number(event.target.value) || 1) })}
+                    />
+                  </label>
                   <input className="rb-input" value={deck.footer ?? ""} placeholder="页脚文本" aria-label="页脚文本" onChange={(event) => patchDeck({ footer: event.target.value })} />
                 </div>
               </RibbonGroup>
@@ -1245,7 +1256,7 @@ export default function App() {
                 <RibbonAction variant="large" icon="clock" label="排练计时" hint="放映一遍，自动记录每页停留时间" onClick={() => startPresent(0, true)} />
                 <RibbonAction variant="large" icon="clock" label="使用计时" active={Boolean(deck.useTimings)} hint="按排练得到的时长自动翻页" onClick={() => patchDeck({ useTimings: !deck.useTimings })} />
                 <RibbonAction variant="large" icon="loop" label="循环放映" active={Boolean(deck.loop)} hint="播完最后一页自动回到第一页" onClick={() => patchDeck({ loop: !deck.loop })} />
-              </RibbonGroup>
+                <RibbonAction variant="large" icon="eye" label={slide?.hidden ? "取消隐藏" : "隐藏当前页"} hint="放映时跳过这一页" active={Boolean(slide?.hidden)} onClick={() => slide && patchSlide({ hidden: !slide.hidden })} />              </RibbonGroup>
               <RibbonGroup label="放映设置">
                 <div className="rb-stack horizontal">
                   <button className={`rb-choice${deck.showSlideNumber ? " active" : ""}`} onClick={() => patchDeck({ showSlideNumber: !deck.showSlideNumber })}>页码 {deck.showSlideNumber ? "开" : "关"}</button>
