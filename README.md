@@ -618,4 +618,112 @@ screen and lines in 64px white stroke art, round caps and joins, no text.
 
 *小方工作室 · Lanterna 1.8.0 · 排练计时与循环放映 ｜ 2026-12-04*
 
-*小方工作室 · Lanterna 1.7.0 · 幻灯片切换效果版 ｜ 2026-12-04*
+## 功能补全：项目符号（2026-12-06）
+
+- 文本框与形状新增 `bullet` 属性：功能区「开始 → 字体」与右侧检查器各有一个 `•` 开关，开启后按段落逐条加项目符号，自动换行时续行缩进对齐，`align` 左/中/右均生效。
+- 绘制统一走 `render.ts` 的 `drawText`，所以编辑画布、放映、PDF / PNG / HTML 放映包输出保持一致；撤销、保存、复制对象随元素属性一起走。
+- 验收：`npx tsc --noEmit` 与 `npx tauri build` 通过；CDP 实测三行文本开启后画布出现三个 `•`，按钮进入 active 态，页面无横向溢出，截图 `Review-suite/Lanterna-bullet.png`。
+- 重建产物：`Lanterna_1.10.0.exe`（SHA-256 `D21E88386F657764BCE463FF5C1B99B5323C9B1482BECF2F27A1AA9ADBF60760`）、`Lanterna_1.10.0_x64-setup.exe`（`9C110370D26C7267036E9AAABBE93A3287AFF6E791D42E5ED1042D639C215576`）。
+
+### 格式刷与表格列宽（同日第二刀）
+
+- **格式刷**：开始 → 编辑新增「格式刷」。取当前对象的字号、字重、斜体/下划线/删除线、项目符号、行高、颜色、对齐、填充、描边与线宽，点击目标对象即可套用；按钮 active 表示已取格式，仅对单对象生效。
+- **表格列宽**：表格元素的 `colWidths` 参与画布绘制与全部导出；检查器「列宽 %」按列实时输入（自动归一化到 100%），「均分」一键还原；增删列时同步维护宽度数组。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过；CDP 实测格式刷按钮可取格式并进入 active；列宽 33/33/33 → 输入 50 后变为 50/25/25，画布列宽同步变化，页面无横向溢出，截图 `Review-suite/Lanterna-table-width.png`。
+
+*小方工作室 · Lanterna 1.10.0 · 表格与格式刷补全 ｜ 2026-12-06*
+
+### 合并单元格与拖拽列宽（同日第三刀）
+
+- **合并单元格**：表格元素的 `merges`（row / col / rows / cols）参与画布与 PPTX 导出。检查器新增「合并单元格」：以行、列为起始格，设跨行跨列后合并；被合并格文字并入起始格，重叠区域自动替换。可「拆分」当前起始格所在合并区，或「全部拆分」。
+- **拖拽列宽**：选中表格后，列分隔线出现拖拽手柄；左右拖动实时调整相邻两列宽度（各自最小 5%），总宽不变。属性面板的「列宽 %」与拖拽双向同步。
+- 增删行列时合并区域自动夹取、越界丢弃；PPTX 导出使用 `colspan / rowspan` 与 `colW` 还原合并和列宽。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过；CDP 实测 3×3 表格合并 2×2 成功（1 处合并），拖拽第一根分隔线后列宽 33/33/33 → 46/21/33，无横向溢出；截图 `Review-suite/lanterna-merge.png`、`Review-suite/lanterna-col-drag.png`。
+
+### 画布单元格拖选合并（同日第四刀）
+
+- 画布上选中表格后，在任意单元格按下并拖动即可框选一个矩形区域；覆盖层实时标出选区，并在选区上方浮出「合并 N×N」按钮，点击即按选区合并。
+- 命中逻辑 `cellAt()` 按表格位置与 `colWidths` 比例换算行列，支持非等宽列；拖出表格边界时行列自动夹取，不会产生越界选区。
+- 选区只作用于当前表格，切换对象或点空白处自动清空；合并仍走同一套 `merges` 模型，检查器中的起始行/列与跨行跨列同步刷新。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过；CDP 在 3×3 表格上拖选 1×2，浮钮显示「合并 1×2」，点击后检查器显示「1 处合并」，页面无横向溢出；截图 `Review-suite/lanterna-cell-select.png`、`Review-suite/lanterna-cell-merged.png`。
+- 重建产物：`Lanterna_1.10.0.exe`（3,709,952 B，SHA-256 `572330ED6E10E880BCFBD9F3C0F88070BE2116F7D5E02ACCE993D665DB93BB2B`）、`Lanterna_1.10.0_x64-setup.exe`（1,478,862 B，`C29C3DCADACBA9822B198705BCBB537664A6E4971C1D48834DCF05325148202F`）。
+
+### 手动拖拽裁剪框（同日第五刀）
+
+- 图片元素新增 `crop`（归一化源图坐标 x/y/w/h）。检查器图片区提供「手动裁剪框 / 重新手动裁剪」与「清除裁剪」，原有 16:9 / 4:3 / 1:1 / 原图比例按钮保留。
+- 裁剪弹层按最大 680×430 等比展示原图，带三分构图线、8 个手柄和框内拖动；拖动按框比例锁定：`ratio=(框宽/框高)×(原图高/原图宽)`，角手柄锚定对角，边手柄正交方向居中，最小 6%，不会把画布拉变形。
+- 画布绘制优先使用 `crop`，把源图对应区域铺满原框；PPTX 导出不再依赖 PptxGenJS 的偏移裁剪，而是在导出时用 canvas 按 `crop` 实际裁出图片再嵌入，避免 `srcRect` 负值或图片缩水，导出的占位与原框完全一致。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 在 800×600 四象限样图上插入 640×360 图片，拖 nw/se 手柄后 `crop={x:0.0977,y:0.1983,w:0.8045,h:0.6034}`，框比例与 640:360 一致；导出 pptx 内嵌图为 644×362、显示尺寸 6,095,848×3,428,914 EMU（原框大小），无 `srcRect`，控制台 0 错误。
+- 截图：`Review-suite/lanterna-crop-dialog.png`（弹层初始）、`Review-suite/lanterna-crop-frame.png`（拖拽后）、`Review-suite/lanterna-crop-result.png`（应用后画布）。
+- 重建产物：`Lanterna_1.10.0.exe`（3,712,000 B，SHA-256 `C0C2E2973132AA061A6C060DBBE8831C2B47C4B7B8EC40BD0E1BBBF2220AB1A2`）、`Lanterna_1.10.0_x64-setup.exe`（1,479,880 B，`0D6252AF263998C0F1281EA836A8FD4F2E04E3DDADAC4E5F2C9BA81958278728`）。
+- 边界：裁剪框只做矩形区域，不提供旋转裁切、透视校正、羽化或自由比例；导出时按当前像素裁切，超大图会增加导出耗时。
+
+*小方工作室 · Lanterna 1.10.0 · 手动裁剪框 ｜ 2026-12-06*
+
+### 图片圆角（同日第六刀）
+
+- 图片元素新增 `rounding`（0–50，相对短边的百分比）。检查器图片区新增「圆角 %」输入，0 为直角，50 为胶囊圆；修改即时落在画布，撤销、保存、复制对象一并携带。
+- 画布绘制在 `render.ts` 里先用圆角矩形路径 `clip()` 再画图，裁剪与圆角可叠加；不影响图片框的位置、旋转和原有填充 / 拉伸逻辑。
+- PPTX 导出把「裁剪 + 圆角」合并到同一次 canvas 预处理：按源图矩形取样、按框比例输出 2× 像素图，圆角外留透明通道，再以原框尺寸嵌入 pptx，避免 PowerPoint 里圆角丢失。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 在 640×360 图片上设 `rounding=30`，检查器回填 30、画布四角变圆、页面无横向溢出；导出 pptx 内嵌图为 1280×720，角像素 Alpha=0、中心 Alpha=255，证明圆角透明通道已写入，控制台 0 错误。
+- 截图：`Review-suite/lanterna-rounding.png`。
+- 重建产物：`Lanterna_1.10.0.exe`（3,712,512 B，SHA-256 `BA363EEDBB971978F308041A38672B266DBCD7E55828C4050B0F40AFC0A33A53`）、`Lanterna_1.10.0_x64-setup.exe`（1,479,572 B，`22E7E781D044BFCDE79521EFA857636FBF33FEE11454FA46E78A3ACDB73BA25D`）。
+- 边界：圆角是统一半径，不提供四角分别设置、内描边或阴影；超大图导出会按 2× 框尺寸重采样，文件体积随框尺寸增加。
+
+*小方工作室 · Lanterna 1.10.0 · 图片圆角 ｜ 2026-12-06*
+
+### 图片阴影（1.11.0）
+
+- 图片元素新增 `shadow`（`none` / `soft` / `strong`），检查器图片区提供「无阴影 / 轻阴影 / 重阴影」三档按钮；阴影跟随图片的裁剪与圆角轮廓，切换即时重绘。
+- 画布阴影用离屏图层先生成圆角投影、再挖空图片本体，最后叠到画布上，避免半透明圆角处出现黑底；离屏尺寸按当前画布 DPR 换算，导出与编辑画面观感一致。
+- PPTX 导出写 `<a:outerShdw>`：轻档 blur 12 / offset 4 / 透明度 0.28，重档 blur 20 / offset 7 / 透明度 0.42；圆角图仍以 canvas 预处理后的透明 PNG 嵌入，阴影在 PowerPoint 里按图片轮廓显示。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 在 640×360 图片上设 `rounding=20 + shadow=strong`，检查器「重阴影」进入 active，画布右下出现柔和投影且圆角外无黑边；导出 pptx 的 slide1.xml 含 `<a:outerShdw` 且 `blurRad` 有值，控制台 0 错误。
+- 截图：`Review-suite/lanterna-shadow.png`。
+- 重建产物：`Lanterna_1.11.0.exe`（3,713,024 B，SHA-256 `6C7C2ADECCD3D44E59A09BBFC3CDB40AEDF1FCDA7C986B31C03EB7B3D4597B1A`）、`Lanterna_1.11.0_x64-setup.exe`（1,480,963 B，`F0D9314642EE20AEA25966F6B9F2B5EC49D276EFDCBEA129BB568D3B3B7ECE12`）。
+- 边界：只有两档预设阴影，不提供方向、距离、颜色、透明度逐项调节；阴影不进入 PDF / PNG 单页导出的独立图层，仍随画布合成。
+
+*小方工作室 · Lanterna 1.11.0 · 图片阴影 ｜ 2026-12-06*
+
+### 图片透明度（1.12.0）
+
+- 图片元素新增 `opacity`（10–100，默认 100）。检查器图片区新增「不透明 %」输入，限制 10–100；修改即时重绘画布，裁剪、圆角、阴影与透明度可叠加。
+- 画布绘制用 `globalAlpha` 包住图片与投影，圆角外仍保持透明；PPTX 导出把不透明度换算成 `transparency = 100 - opacity`，写入 `<a:alphaModFix amt="…"/>`。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 在 640×360 图片上设 `opacity=45`，检查器回填 45、画布明显半透明且底层标题透出；导出 pptx 的 slide1.xml 含 `<a:alphaModFix amt="45000"/>`，控制台 0 错误。
+- 截图：`Review-suite/lanterna-opacity.png`。
+- 重建产物：`Lanterna_1.12.0.exe`（3,713,024 B，SHA-256 `7BE58E4F57DA0DDA597B88ED9205F6A5591868223CB71E53B516FC8666B25FA2`）、`Lanterna_1.12.0_x64-setup.exe`（1,480,482 B，`03C6D57A891E16E089C0DC3D3C327FDF93F189FCF7A1122D9EE4D1072A482893`）。
+- 边界：透明度只作用于整张图片，不提供渐变蒙版或局部擦除；10% 为最低值，避免完全不可见后无法选中。
+
+*小方工作室 · Lanterna 1.12.0 · 图片透明度 ｜ 2026-12-06*
+
+### 图片水平 / 垂直翻转（1.13.0）
+
+- 图片元素新增 `flipH` / `flipV`。检查器「位置与尺寸」在旋转按钮下新增「水平翻转 / 垂直翻转」两个切换钮，点击即镜像，再点恢复，按钮 active 表示当前方向。
+- 画布绘制在图片框中心做 `scale(-1, 1)` / `scale(1, -1)`，翻转与旋转、裁剪、圆角、阴影、透明度可叠加；PPTX 导出写 `<a:xfrm flipH="1" flipV="1">`，PowerPoint 中保持同一镜像结果。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 用带 `ABC` 与右箭头的 800×450 样图，点击「水平翻转」后画布文字变镜像、箭头朝左，按钮进入 active；导出 pptx 的 `a:xfrm` 含 `flipH="1"`，控制台 0 错误。
+- 截图：`Review-suite/lanterna-flip.png`。
+- 重建产物：`Lanterna_1.13.0.exe`（3,713,024 B，SHA-256 `C6690BDD3CDFD6D8E83B8126760A0DD56B1BFC9AAFAF9DC239B1565660EF8927`）、`Lanterna_1.13.0_x64-setup.exe`（1,480,073 B，`C269BAC1B19CDA902D8E55B0182EE29685CF66005C45EA611B9295B694BA1369`）。
+- 边界：翻转只作用于图片，不改锚点位置；对文字框与形状暂不提供翻转，也不提供按任意角度镜像轴。
+
+*小方工作室 · Lanterna 1.13.0 · 图片翻转 ｜ 2026-12-06*
+
+### 图片边框（1.14.0）
+
+- 图片元素新增 `borderWidth`（0 / 1 / 3 px）。检查器图片区在阴影三档下新增「无边框 / 细边框 / 粗边框」，按钮 active 表示当前档位。
+- 画布按图片圆角路径描边，边框跟随裁剪、圆角、旋转、翻转、阴影与透明度，不改变图片框尺寸；PPTX 在图片上叠一层透明 `roundRect` / `rect` 描边形状，PowerPoint 中边框线与画布同位置同粗细。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 实测 800×450 样图设 `rounding=12 + borderWidth=3`，画布四角圆润且深色边框贴合，检查器「粗边框」active；导出 pptx 的 `slide1.xml` 含 `<a:ln w="28575">`、`2A1E14` 与 `prst="roundRect"`，控制台 0 错误。
+- 截图：`Review-suite/lanterna-border.png`。
+- 重建产物：`Lanterna_1.14.0.exe`（3,713,536 B，SHA-256 `74A649D08648CBEB080CA7573AB3347E0EA82F020CB9FC5F2EBE8BA411C23783`）、`Lanterna_1.14.0_x64-setup.exe`（1,480,455 B，`21B94D766D974D3CDBE5F5F27B1D07D69909E7A91CB0A186EC8E18144C034EC7`）。
+- 边界：边框颜色固定深棕 `#2A1E14`，暂不提供自定义色与虚线样式；透明形状叠加在极少数旧版 PowerPoint 可能显示选择框，放映不受影响。
+
+*小方工作室 · Lanterna 1.14.0 · 图片边框 ｜ 2026-12-06*
+
+### 导出当前页 PNG（1.15.0）
+
+- 导出菜单新增「当前页 PNG」：只导出当前幻灯片，2 倍分辨率（默认 16:9 画布为 2560×1440），文件名自动带页码，例如 `未命名演示-第1页.png`。
+- 与「逐页 PNG」共用同一渲染函数 `slideDataUrl`，文字、图片裁剪 / 圆角 / 阴影 / 透明度 / 翻转 / 边框、表格合并与主题配色全部按画布所见输出，不经过截屏。
+- 验收：`npx tsc --noEmit`、`npx tauri build` 通过。CDP 调用 `window.__lanterna.exportPngPage()` 导出第 1 页，文件 112,528 B、2560×1440，打开后标题、橙色短线、副标题与主题底色完整；导出菜单 9 项顺序正确，控制台 0 错误。
+- 截图：`Review-suite/lanterna-export-menu.png`、`Review-suite/lanterna-current-page.png`。
+- 重建产物：`Lanterna_1.15.0.exe`（3,713,536 B，SHA-256 `244AA28443B0A7CB29D6599A92FE09226C80A0B314153D6997EFB35324A25227`）、`Lanterna_1.15.0_x64-setup.exe`（1,480,521 B，`E157B83E67AAF1B3B916449A3E99109184DD94824B14C0E52F7426EEF6A0D9E8`）。
+- 边界：当前页导出固定 2 倍图，暂不提供缩放倍率选择；透明背景会按当前主题底色铺满，不输出透明 PNG。
+
+*小方工作室 · Lanterna 1.15.0 · 当前页 PNG ｜ 2026-12-06*

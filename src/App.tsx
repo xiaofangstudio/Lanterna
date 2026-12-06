@@ -2,12 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
 import { CanvasStage } from "./components/CanvasStage";
+import { CropDialog } from "./components/CropDialog";
 import { FindPanel } from "./components/FindPanel";
 import { Inspector } from "./components/Inspector";
 import { Present } from "./components/Present";
 import { Thumbnails } from "./components/Thumbnails";
 import { Welcome } from "./components/Welcome";
-import type { AnimKind, Deck, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "./lib/model";
+import type { AnimKind, Deck, ImageCrop, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "./lib/model";
 import { THEMES, cloneDeck, cloneSlide, freshDeck, layoutSlide, themeOf, uid } from "./lib/model";
 import { buildHandoutHtml, buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
 import { deckToPptx, pptxToDeck } from "./lib/pptx";
@@ -100,6 +101,7 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     columns: <><rect x="2" y="3" width="12" height="10" rx="1" /><path d="M5 3v10" /></>,
     clock: <><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.5 1.5" /></>,
     loop: <><path d="M3 8a4 4 0 0 1 4-4h5M10 2l2 2-2 2" /><path d="M13 8a4 4 0 0 1-4 4H4M6 14l-2-2 2-2" /></>,
+    brush: <><path d="M3 13c0-3 2-4 4-6l4-4 2 2-4 4c-2 2-3 4-6 4Z" /><path d="M4 12.5c1.2-.3 2-.8 2.8-1.6" /></>,
   };
   return (
     <svg viewBox="0 0 16 16" width={size} height={size} className="icon" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -186,6 +188,16 @@ export default function App() {
   const [dirty, setDirty] = useState(false);
   const [index, setIndex] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [cropTarget, setCropTarget] = useState<{
+    id: string;
+    src: string;
+    naturalW: number;
+    naturalH: number;
+    frameW: number;
+    frameH: number;
+    initial?: ImageCrop;
+  } | null>(null);
+  const [formatBrush, setFormatBrush] = useState<Partial<SlideElement> | null>(null);
   const [alignBaseline, setAlignBaseline] = useState<AlignBaseline>("selection");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recents, setRecents] = useState<Recent[]>(() => loadRecent());
@@ -419,8 +431,28 @@ export default function App() {
     updateSlide((current) => ({ ...current, elements: current.elements.map((element) => element.id === id ? { ...element, ...patch } : element) }), `element:${id}:${Object.keys(patch).join(",")}`);
   };
 
-  const patchSlide = (patch: Partial<Slide>, _commit = true) => {
-    if (Object.keys(patch).length === 0 || !slide) return;
+  const STYLE_KEYS: (keyof SlideElement)[] = ["fontSize", "fontWeight", "italic", "underline", "strike", "bullet", "lineHeight", "color", "align", "valign", "fill", "stroke", "strokeWidth"];
+
+  const grabFormat = () => {
+    if (!selected) return;
+    const style: Partial<SlideElement> = {};
+    for (const key of STYLE_KEYS) {
+      if (key in selected && selected[key] !== undefined) {
+        (style as Record<string, unknown>)[key] = selected[key];
+      }
+    }
+    setFormatBrush(style);
+    setToast({ text: "格式刷已取格式，点击目标对象应用", tone: "ok" });
+  };
+
+  const applyFormatBrush = (target: SlideElement | undefined) => {
+    if (!formatBrush || !target) return;
+    pushHistory("format-brush");
+    patchElement(target.id, formatBrush);
+    setFormatBrush(null);
+  };
+
+  const patchSlide = (patch: Partial<Slide>, _commit = true) => {    if (Object.keys(patch).length === 0 || !slide) return;
     updateSlide((current) => ({ ...current, ...patch }), `slide:${slide.id}:${Object.keys(patch).join(",")}`);
   };
 
@@ -592,7 +624,35 @@ export default function App() {
   };
 
   const fitImage = (id: string, fit: "stretch" | "cover") => {
-    patchElement(id, { fit }, true);
+    patchElement(id, { fit, crop: undefined }, true);
+  };
+
+  const openManualCrop = async (id: string) => {
+    const element = slide?.elements.find((item) => item.id === id);
+    if (!element?.src) return;
+    let naturalW = element.naturalW ?? 0;
+    let naturalH = element.naturalH ?? 0;
+    if (!naturalW || !naturalH) {
+      const size = await probeImage(element.src);
+      naturalW = size.width;
+      naturalH = size.height;
+      patchElement(id, { naturalW, naturalH }, false);
+    }
+    setCropTarget({
+      id,
+      src: element.src,
+      naturalW,
+      naturalH,
+      frameW: element.w,
+      frameH: element.h,
+      initial: element.crop,
+    });
+  };
+
+  const applyManualCrop = (crop: ImageCrop) => {
+    if (!cropTarget) return;
+    patchElement(cropTarget.id, { crop, fit: "cover" }, true);
+    setCropTarget(null);
   };
 
   const cropImage = async (id: string, ratio: "16:9" | "4:3" | "1:1" | "source") => {
@@ -618,13 +678,33 @@ export default function App() {
     const cy = element.y + element.h / 2;
     const x = Math.max(0, Math.min(deckRef.current.width - w, Math.round(cx - w / 2)));
     const y = Math.max(0, Math.min(deckRef.current.height - h, Math.round(cy - h / 2)));
-    patchElement(id, { x, y, w, h, fit: "cover", naturalW, naturalH }, true);
+    patchElement(id, { x, y, w, h, fit: "cover", naturalW, naturalH, crop: undefined }, true);
   };
 
   const resizeTableElement = (id: string, action: "row+" | "row-" | "col+" | "col-") => {
     const element = slide?.elements.find((item) => item.id === id);
     if (!element?.rows) return;
-    patchElement(id, { rows: resizeTable(element.rows, action) }, true);
+    const rows = resizeTable(element.rows, action);
+    const cols = Math.max(1, ...rows.map((row) => row.length));
+    let colWidths = element.colWidths;
+    if (colWidths && colWidths.length) {
+      colWidths = [...colWidths];
+      if (action === "col+") colWidths.push(1);
+      if (action === "col-" && colWidths.length > 1) colWidths.pop();
+      if (colWidths.length !== cols) colWidths = Array.from({ length: cols }, () => 1);
+    }
+    let merges = element.merges;
+    if (merges?.length) {
+      merges = merges
+        .map((merge) => ({
+          row: merge.row,
+          col: merge.col,
+          rows: Math.min(merge.rows, Math.max(1, rows.length - merge.row)),
+          cols: Math.min(merge.cols, Math.max(1, cols - merge.col)),
+        }))
+        .filter((merge) => merge.rows * merge.cols > 1 && merge.row < rows.length && merge.col < cols);
+    }
+    patchElement(id, colWidths ? { rows, colWidths, ...(merges ? { merges } : {}) } : { rows, ...(merges ? { merges } : {}) }, true);
   };
 
   const searchDeck = (query: string, options: SearchOptions = {}) => findMatches(deckRef.current, query, options);
@@ -773,8 +853,19 @@ export default function App() {
     finally { setBusy(null); }
   };
 
-  const exportHtml = async () => {
-    const target = await pickExport(deck.title, "html", "HTML 放映包");
+  const exportCurrentPng = async () => {
+    const target = await pickExport(`${deck.title || "未命名演示"}-第${index + 1}页`, "png", "PNG 图片");
+    if (!target) return;
+    setBusy({ label: "正在导出当前页 PNG", detail: `第 ${index + 1} 页 · 2 倍图` });
+    try {
+      const dataUrl = (await import("./lib/render")).slideDataUrl(deckRef.current, index, 2);
+      await writeBytes(target, dataUrlBytes(dataUrl));
+      notify(`已导出第 ${index + 1} 页 PNG`);
+    } catch (error) { notify(`当前页 PNG 导出失败：${String(error)}`, "error"); }
+    finally { setBusy(null); }
+  };
+
+  const exportHtml = async () => {    const target = await pickExport(deck.title, "html", "HTML 放映包");
     if (!target) return;
     setBusy({ label: "正在生成 HTML 放映包" });
     try { const html = buildPlaybackHtml(deckRef.current); await writeText(target, html); notify("HTML 放映包已导出"); }
@@ -856,7 +947,7 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.8.0",
+      version: "1.15.0",
       getState: () => ({
         screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
         alignBaseline, presenting: !!present, findOpen,
@@ -937,6 +1028,11 @@ export default function App() {
         }
         return value.slides.length;
       },
+      exportPngPage: async (file: string, at = index) => {
+        const dataUrl = (await import("./lib/render")).slideDataUrl(deckRef.current, at, 2);
+        await writeBytes(file, dataUrlBytes(dataUrl));
+        return file;
+      },
       removeRecent: (file: string) => {
         const next = loadRecent().filter((item) => item.path !== file);
         localStorage.setItem("lanterna:recents", JSON.stringify(next));
@@ -1003,6 +1099,7 @@ export default function App() {
                   <button onClick={() => { setMenu(null); void exportHandout(2); }}><b>.pdf</b><span>讲义 · 2 页/张</span></button>
                   <button onClick={() => { setMenu(null); void exportHandout(4); }}><b>.pdf</b><span>讲义 · 4 页/张</span></button>
                   <button onClick={() => { setMenu(null); void exportHandout(6); }}><b>.pdf</b><span>讲义 · 6 页/张</span></button>
+                  <button onClick={() => { setMenu(null); void exportCurrentPng(); }}><b>.png</b><span>当前页 PNG</span></button>
                   <button onClick={() => { setMenu(null); void exportPngs(); }}><b>.png</b><span>逐页 PNG</span></button>
                   <button onClick={() => { setMenu(null); void exportHtml(); }}><b>.html</b><span>自包含放映包</span></button>
                 </div>
@@ -1049,6 +1146,7 @@ export default function App() {
                   <button className={`rb-format italic${selected?.italic ? " active" : ""}`} disabled={!hasText} title="斜体" aria-label="斜体" onClick={() => selected && patchElement(selected.id, { italic: !selected.italic })}><i>I</i></button>
                   <button className={`rb-format underline${selected?.underline ? " active" : ""}`} disabled={!hasText} title="下划线" aria-label="下划线" onClick={() => selected && patchElement(selected.id, { underline: !selected.underline })}><u>U</u></button>
                   <button className={`rb-format strike${selected?.strike ? " active" : ""}`} disabled={!hasText} title="删除线" aria-label="删除线" onClick={() => selected && patchElement(selected.id, { strike: !selected.strike })}><s>S</s></button>
+                  <button className={`rb-format bullet${selected?.bullet ? " active" : ""}`} disabled={!hasText} title="项目符号" aria-label="项目符号" onClick={() => selected && patchElement(selected.id, { bullet: !selected.bullet })}>•</button>
                   <input
                     className="rb-size"
                     type="number"
@@ -1105,6 +1203,7 @@ export default function App() {
               <RibbonGroup label="编辑">
                 <RibbonAction variant="large" icon="search" label="查找" hint="查找替换 Ctrl+F" onClick={() => setFindOpen(true)} />
                 <RibbonStack>
+                  <RibbonAction icon="brush" label="格式刷" hint="取当前对象格式，再点击目标应用" active={Boolean(formatBrush)} disabled={!selected} onClick={grabFormat} />
                   <RibbonAction icon="notes" label="备注" active={notesOpen} onClick={() => setNotesOpen((value) => !value)} />
                   <RibbonAction icon="transition" label="替换" hint="查找并替换" onClick={() => setFindOpen(true)} />
                 </RibbonStack>
@@ -1333,7 +1432,12 @@ export default function App() {
           <CanvasStage
             deck={deck} slide={slide} pageNumber={index + 1} totalPages={deck.slides.length}
             selectedIds={selectedIds} activeId={selectedId} editingId={editingId}
-            onSelect={(ids) => { setSelection(ids); setEditingId(null); }}
+            onSelect={(ids) => {
+              if (formatBrush && ids.length === 1) {
+                applyFormatBrush(slide.elements.find((element) => element.id === ids[0]));
+              }
+              setSelection(ids); setEditingId(null);
+            }}
             onToggle={toggleSelect}
             onEdit={setEditingId}
             onBeforeChange={() => pushHistory("canvas")}
@@ -1357,7 +1461,8 @@ export default function App() {
           onLayerEdge={layerSelectedTo}
           onDelete={deleteSelected} onDuplicate={duplicateSelected} onLayer={layerSelected}
           onTheme={applyTheme} onLayout={applyLayout} onReplaceImage={() => selected && void insertImage(selected.id)}
-          onCropImage={cropImage} onFitImage={fitImage} onResizeTable={resizeTableElement}
+          onCropImage={cropImage} onFitImage={fitImage} onManualCrop={(id) => void openManualCrop(id)}
+          onClearCrop={(id) => patchElement(id, { crop: undefined }, true)} onResizeTable={resizeTableElement}
         />
       </div>
       {findOpen && (
@@ -1369,6 +1474,19 @@ export default function App() {
           onReplaceMatch={replaceOneInDeck}
         />
       )}
+
+      {cropTarget ? (
+        <CropDialog
+          src={cropTarget.src}
+          naturalW={cropTarget.naturalW}
+          naturalH={cropTarget.naturalH}
+          frameW={cropTarget.frameW}
+          frameH={cropTarget.frameH}
+          initial={cropTarget.initial}
+          onCancel={() => setCropTarget(null)}
+          onApply={applyManualCrop}
+        />
+      ) : null}
 
       <footer className="statusbar">
         <span>{deck.slides.length} 页 · 第 {index + 1} 页</span>
@@ -1394,4 +1512,5 @@ function BusyOverlay({ busy }: { busy: NonNullable<Busy> }) {
     </div>
   );
 }
+
 

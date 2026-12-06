@@ -51,10 +51,17 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
   const frameRef = useRef<number | null>(null);
   const pendingRef = useRef<SlideElement[] | null>(null);
   const [draft, setDraft] = useState("");
+  const [cellRange, setCellRange] = useState<{ tableId: string; startRow: number; startCol: number; endRow: number; endCol: number } | null>(null);
+  const cellDragRef = useRef<{ tableId: string; startRow: number; startCol: number } | null>(null);
   const theme = themeOf(deck);
   const selected = slide.elements.find((element) => element.id === activeId) ?? null;
   const editing = slide.elements.find((element) => element.id === editingId) ?? null;
   const selectedSet = new Set(selectedIds);
+
+  useEffect(() => {
+    setCellRange(null);
+    cellDragRef.current = null;
+  }, [activeId]);
 
   useEffect(() => {
     const box = boxRef.current;
@@ -171,6 +178,58 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     return { x: (clientX - rect.left) / scale, y: (clientY - rect.top) / scale };
   };
 
+  const cellAt = (table: SlideElement, x: number, y: number) => {
+    const rows = table.rows ?? [];
+    const count = Math.max(1, rows.length);
+    const cols = Math.max(1, ...rows.map((row) => row.length));
+    if (x < table.x || y < table.y || x > table.x + table.w || y > table.y + table.h) return null;
+    const rh = table.h / count;
+    const ratios = table.colWidths && table.colWidths.length === cols ? table.colWidths : Array.from({ length: cols }, () => 1);
+    const total = ratios.reduce((sum, value) => sum + Math.max(0.01, value), 0);
+    const row = Math.max(0, Math.min(count - 1, Math.floor((y - table.y) / rh)));
+    let cursor = table.x;
+    let col = cols - 1;
+    for (let index = 0; index < cols; index += 1) {
+      const width = (table.w * Math.max(0.01, ratios[index])) / total;
+      if (x <= cursor + width) {
+        col = index;
+        break;
+      }
+      cursor += width;
+    }
+    return { row, col };
+  };
+
+  const mergeCellRange = () => {
+    if (!cellRange) return;
+    const table = slide.elements.find((element) => element.id === cellRange.tableId);
+    if (!table?.rows) return;
+    const row = Math.min(cellRange.startRow, cellRange.endRow);
+    const col = Math.min(cellRange.startCol, cellRange.endCol);
+    const rowSpan = Math.abs(cellRange.endRow - cellRange.startRow) + 1;
+    const colSpan = Math.abs(cellRange.endCol - cellRange.startCol) + 1;
+    if (rowSpan * colSpan < 2) return;
+    onBeforeChange();
+    const next = table.rows.map((line) => [...line]);
+    let text = next[row]?.[col] ?? "";
+    for (let r = row; r < row + rowSpan; r += 1) {
+      for (let c = col; c < col + colSpan; c += 1) {
+        if (r === row && c === col) continue;
+        const value = (next[r]?.[c] ?? "").trim();
+        if (value) text = text ? `${text} ${value}` : value;
+        if (next[r]) next[r][c] = "";
+      }
+    }
+    if (next[row]) next[row][col] = text;
+    const overlaps = (other: { row: number; col: number; rows: number; cols: number }) =>
+      row < other.row + other.rows && other.row < row + rowSpan && col < other.col + other.cols && other.col < col + colSpan;
+    const merges = (table.merges ?? []).filter((merge) => !overlaps(merge));
+    onElements(slide.elements.map((element) => element.id === table.id
+      ? { ...element, rows: next, merges: [...merges, { row, col, rows: rowSpan, cols: colSpan }] }
+      : element));
+    setCellRange(null);
+  }; 
+
   const snap = (element: SlideElement, x: number, y: number) => {
     const threshold = 7 / scale;
     const xs = [x, x + element.w / 2, x + element.w];
@@ -207,6 +266,15 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     const { x, y } = point(event.clientX, event.clientY);
     const hit = elementAt(slide, x, y);
     const modifier = event.ctrlKey || event.metaKey || event.shiftKey;
+    if (hit && hit.type === "table" && selected?.id === hit.id && !modifier) {
+      const cell = cellAt(hit, x, y);
+      if (cell) {
+        cellDragRef.current = { tableId: hit.id, startRow: cell.row, startCol: cell.col };
+        setCellRange({ tableId: hit.id, startRow: cell.row, startCol: cell.col, endRow: cell.row, endCol: cell.col });
+        (event.target as HTMLElement).setPointerCapture(event.pointerId);
+        return;
+      }
+    }
     if (hit) {
       let nextIds: string[];
       if (modifier) {
@@ -239,6 +307,17 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       marqueeState.curX = x;
       marqueeState.curY = y;
       setMarquee({ ...marqueeState });
+      return;
+    }
+    if (cellDragRef.current) {
+      const table = slide.elements.find((element) => element.id === cellDragRef.current?.tableId);
+      if (table) {
+        const { x, y } = point(event.clientX, event.clientY);
+        const cell = cellAt(table, x, y);
+        if (cell) {
+          setCellRange({ tableId: table.id, startRow: cellDragRef.current.startRow, startCol: cellDragRef.current.startCol, endRow: cell.row, endCol: cell.col });
+        }
+      }
       return;
     }
     const drag = dragRef.current;
@@ -297,6 +376,7 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       setMarquee(null);
     }
     dragRef.current = null;
+    cellDragRef.current = null;
     flushElements();
     setGuides([]);
   };
@@ -308,6 +388,37 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     const { x, y } = point(event.clientX, event.clientY);
     dragRef.current = { mode: handle, startX: x, startY: y, active: selected, origins: [{ id: selected.id, origin: { x: selected.x, y: selected.y, w: selected.w, h: selected.h } }] };
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
+  };
+
+  const startColumnResize = (index: number, event: ReactPointerEvent) => {
+    if (!selected || selected.type !== "table") return;
+    event.stopPropagation();
+    event.preventDefault();
+    const cols = Math.max(1, ...(selected.rows ?? [["", ""]]).map((row) => row.length));
+    const widths = selected.colWidths && selected.colWidths.length === cols ? [...selected.colWidths] : Array.from({ length: cols }, () => 1);
+    const total = widths.reduce((sum, value) => sum + value, 0);
+    const startX = event.clientX;
+    const table = selected;
+    onBeforeChange();
+    const move = (native: PointerEvent) => {
+      const delta = ((native.clientX - startX) / scale / Math.max(1, table.w)) * total;
+      const min = total * 0.05;
+      const next = [...widths];
+      const nextLeft = Math.max(min, widths[index] + delta);
+      const nextRight = Math.max(min, widths[index + 1] - delta);
+      if (nextLeft + nextRight > total) return;
+      next[index] = nextLeft;
+      next[index + 1] = nextRight;
+      onElements(slide.elements.map((item) => item.id === table.id ? { ...item, colWidths: next } : item));
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      document.body.style.cursor = "";
+    };
+    document.body.style.cursor = "col-resize";
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
   };
 
   const commitText = () => {
@@ -332,6 +443,38 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     width: Math.abs(marquee.curX - marquee.startX) * scale,
     height: Math.abs(marquee.curY - marquee.startY) * scale,
   } : null;
+
+  const cellRect = (() => {
+    if (!cellRange) return null;
+    const table = slide.elements.find((element) => element.id === cellRange.tableId);
+    if (!table?.rows) return null;
+    const count = Math.max(1, table.rows.length);
+    const cols = Math.max(1, ...table.rows.map((row) => row.length));
+    const rh = table.h / count;
+    const ratios = table.colWidths && table.colWidths.length === cols ? table.colWidths : Array.from({ length: cols }, () => 1);
+    const total = ratios.reduce((sum, value) => sum + Math.max(0.01, value), 0);
+    const rowA = Math.min(cellRange.startRow, cellRange.endRow);
+    const rowB = Math.max(cellRange.startRow, cellRange.endRow);
+    const colA = Math.min(cellRange.startCol, cellRange.endCol);
+    const colB = Math.max(cellRange.startCol, cellRange.endCol);
+    let offset = 0;
+    let left = table.x;
+    let width = 0;
+    for (let index = 0; index < cols; index += 1) {
+      const value = (table.w * Math.max(0.01, ratios[index])) / total;
+      if (index === colA) left = table.x + offset;
+      if (index >= colA && index <= colB) width += value;
+      offset += value;
+    }
+    return {
+      left: left * scale,
+      top: (table.y + rowA * rh) * scale,
+      width: width * scale,
+      height: (rowB - rowA + 1) * rh * scale,
+      rowSpan: rowB - rowA + 1,
+      colSpan: colB - colA + 1,
+    };
+  })();
 
   return (
     <div className="canvas-area" ref={boxRef}>
@@ -374,7 +517,36 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
             {!selected.rotation && HANDLES.map((handle) => (
               <span key={handle} data-dir={handle} className="resize-handle" style={handleStyle(handle)} onPointerDown={(event) => startResize(handle, event)} />
             ))}
+            {!selected.rotation && selected.type === "table" && (() => {
+              const cols = Math.max(1, ...(selected.rows ?? [["", ""]]).map((row) => row.length));
+              const widths = selected.colWidths && selected.colWidths.length === cols ? selected.colWidths : Array.from({ length: cols }, () => 1);
+              const total = widths.reduce((sum, value) => sum + value, 0);
+              let acc = 0;
+              return widths.slice(0, -1).map((value, index) => {
+                acc += value;
+                return (
+                  <span
+                    key={`col-${index}`}
+                    className="col-resize-handle"
+                    title="拖动调整列宽"
+                    style={{ left: `${(acc / total) * 100}%` }}
+                    onPointerDown={(event) => startColumnResize(index, event)}
+                  />
+                );
+              });
+            })()}
             {!!selected.rotation && <span className="rotate-badge">{Math.round(selected.rotation)}°</span>}
+          </div>
+        )}
+        {cellRect && (
+          <div className="cell-range" style={{ left: cellRect.left, top: cellRect.top, width: cellRect.width, height: cellRect.height }}>
+            <button
+              className="cell-merge"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => { event.stopPropagation(); mergeCellRange(); }}
+            >
+              合并 {cellRect.rowSpan}×{cellRect.colSpan}
+            </button>
           </div>
         )}
         {marqueeRect && marqueeRect.width > 2 && marqueeRect.height > 2 && (

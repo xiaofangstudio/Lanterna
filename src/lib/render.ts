@@ -67,7 +67,21 @@ function drawText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: T
   ctx.font = `${element.italic ? "italic " : ""}${weight} ${size}px ${theme.font}`;
   ctx.fillStyle = resolveColor(element.color, theme);
   ctx.textBaseline = "alphabetic";
-  const lines = wrapText(ctx, text, Math.max(20, element.w - 8));
+  const bullet = Boolean(element.bullet);
+  const bulletGap = bullet ? size * 0.95 : 0;
+  const lines: string[] = [];
+  for (const paragraph of text.split("\n")) {
+    const wrapped = wrapText(ctx, paragraph || " ", Math.max(20, element.w - 8 - bulletGap));
+    if (!wrapped.length) {
+      lines.push("");
+      continue;
+    }
+    wrapped.forEach((line, index) => {
+      if (!bullet) lines.push(line);
+      else if (index === 0) lines.push(`• ${line}`);
+      else lines.push(`   ${line}`);
+    });
+  }
   const total = lines.length * lineHeight;
   let y = element.y + size;
   if (element.valign === "middle") y = element.y + (element.h - total) / 2 + size;
@@ -157,30 +171,106 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
   const count = Math.max(1, rows.length);
   const cols = Math.max(1, ...rows.map((row) => row.length));
   const rh = element.h / count;
-  const cw = element.w / cols;
+  const ratios = element.colWidths && element.colWidths.length === cols ? element.colWidths : Array.from({ length: cols }, () => 1);
+  const totalRatio = ratios.reduce((sum, value) => sum + Math.max(0.01, value), 0);
+  const colX: number[] = [];
+  const colW: number[] = [];
+  let cursor = element.x;
+  for (let col = 0; col < cols; col += 1) {
+    const width = (element.w * Math.max(0.01, ratios[col])) / totalRatio;
+    colX.push(cursor);
+    colW.push(width);
+    cursor += width;
+  }
   ctx.save();
   ctx.fillStyle = theme.panel;
   ctx.fillRect(element.x, element.y, element.w, element.h);
   ctx.lineWidth = 1;
   ctx.font = `500 ${Math.max(11, Math.min(24, rh * 0.34))}px ${theme.font}`;
+  const merges = (element.merges ?? []).filter((merge) => merge.rows * merge.cols > 1);
+  const covered = new Set<string>();
+  merges.forEach((merge) => {
+    for (let row = merge.row; row < merge.row + merge.rows; row += 1) {
+      for (let col = merge.col; col < merge.col + merge.cols; col += 1) {
+        if (row !== merge.row || col !== merge.col) covered.add(`${row}:${col}`);
+      }
+    }
+  });
   for (let row = 0; row < count; row += 1) {
     for (let col = 0; col < cols; col += 1) {
-      const x = element.x + col * cw;
+      if (covered.has(`${row}:${col}`)) continue;
+      const merge = merges.find((item) => item.row === row && item.col === col);
+      const spanRows = merge ? Math.min(merge.rows, count - row) : 1;
+      const spanCols = merge ? Math.min(merge.cols, cols - col) : 1;
+      const x = colX[col];
+      const cw = colW.slice(col, col + spanCols).reduce((sum, value) => sum + value, 0);
       const y = element.y + row * rh;
+      const ch = rh * spanRows;
       ctx.fillStyle = row === 0 ? resolveColor(element.fill ?? "soft", theme) : theme.panel;
-      ctx.fillRect(x, y, cw, rh);
+      ctx.fillRect(x, y, cw, ch);
       ctx.globalAlpha = 0.16;
       ctx.strokeStyle = resolveColor("text", theme);
-      ctx.strokeRect(x, y, cw, rh);
+      ctx.strokeRect(x, y, cw, ch);
       ctx.globalAlpha = 1;
       ctx.fillStyle = row === 0 ? resolveColor("accent", theme) : resolveColor(element.color ?? "text", theme);
       ctx.textAlign = "left";
       ctx.textBaseline = "middle";
       const value = rows[row]?.[col] ?? "";
-      ctx.fillText(value, x + 8, y + rh / 2, cw - 16);
+      ctx.fillText(value, x + 8, y + ch / 2, cw - 16);
     }
   }
   ctx.restore();
+}
+
+function roundedRectPath(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) {
+  const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.lineTo(x + w - radius, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+  ctx.lineTo(x + w, y + h - radius);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+  ctx.lineTo(x + radius, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+  ctx.lineTo(x, y + radius);
+  ctx.quadraticCurveTo(x, y, x + radius, y);
+  ctx.closePath();
+}
+
+const SHADOWS = {
+  soft: { blur: 18, offset: 6, alpha: 0.28 },
+  strong: { blur: 30, offset: 11, alpha: 0.42 },
+} as const;
+
+function drawImageShadow(ctx: CanvasRenderingContext2D, element: SlideElement) {
+  const preset = element.shadow && element.shadow !== "none" ? SHADOWS[element.shadow] : null;
+  if (!preset || element.w <= 0 || element.h <= 0) return;
+  const m = ctx.getTransform();
+  const scale = Math.max(0.25, Math.hypot(m.a, m.b));
+  const pad = preset.blur * 2 + preset.offset + 8;
+  const layer = document.createElement("canvas");
+  layer.width = Math.max(1, Math.ceil((element.w + pad * 2) * scale));
+  layer.height = Math.max(1, Math.ceil((element.h + pad * 2) * scale));
+  const lctx = layer.getContext("2d");
+  if (!lctx) return;
+  lctx.scale(scale, scale);
+  lctx.translate(-(element.x - pad), -(element.y - pad));
+  const radius = (Math.min(element.w, element.h) * Math.max(0, Math.min(50, element.rounding ?? 0))) / 100;
+  lctx.shadowColor = `rgba(40,26,12,${preset.alpha})`;
+  lctx.shadowBlur = preset.blur;
+  lctx.shadowOffsetX = preset.offset;
+  lctx.shadowOffsetY = preset.offset;
+  lctx.fillStyle = "#2a1e14";
+  roundedRectPath(lctx, element.x, element.y, element.w, element.h, radius);
+  lctx.fill();
+  lctx.shadowColor = "transparent";
+  lctx.shadowBlur = 0;
+  lctx.shadowOffsetX = 0;
+  lctx.shadowOffsetY = 0;
+  lctx.globalCompositeOperation = "destination-out";
+  roundedRectPath(lctx, element.x, element.y, element.w, element.h, radius);
+  lctx.fill();
+  ctx.drawImage(layer, 0, 0, layer.width, layer.height, element.x - pad, element.y - pad, element.w + pad * 2, element.h + pad * 2);
 }
 
 function drawImage(ctx: CanvasRenderingContext2D, element: SlideElement) {
@@ -193,7 +283,37 @@ function drawImage(ctx: CanvasRenderingContext2D, element: SlideElement) {
   }
   const cached = imageCache.get(element.src);
   if (cached?.complete && cached.naturalWidth > 0) {
-    if (element.fit === "cover" && element.w > 0 && element.h > 0) {
+    const rounding = Math.max(0, Math.min(50, element.rounding ?? 0));
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.05, Math.min(1, (element.opacity ?? 100) / 100));
+    drawImageShadow(ctx, element);
+    ctx.save();
+    if (element.flipH || element.flipV) {
+      const cx = element.x + element.w / 2;
+      const cy = element.y + element.h / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(element.flipH ? -1 : 1, element.flipV ? -1 : 1);
+      ctx.translate(-cx, -cy);
+    }
+    if (rounding > 0) {
+      const radius = (Math.min(element.w, element.h) * rounding) / 100;
+      roundedRectPath(ctx, element.x, element.y, element.w, element.h, radius);
+      ctx.clip();
+    }
+    if (element.crop && element.w > 0 && element.h > 0) {
+      const { x, y, w, h } = element.crop;
+      ctx.drawImage(
+        cached,
+        x * cached.naturalWidth,
+        y * cached.naturalHeight,
+        Math.max(1, w * cached.naturalWidth),
+        Math.max(1, h * cached.naturalHeight),
+        element.x,
+        element.y,
+        element.w,
+        element.h,
+      );
+    } else if (element.fit === "cover" && element.w > 0 && element.h > 0) {
       const sourceRatio = cached.naturalWidth / cached.naturalHeight;
       const targetRatio = element.w / element.h;
       let sx = 0;
@@ -211,6 +331,16 @@ function drawImage(ctx: CanvasRenderingContext2D, element: SlideElement) {
     } else {
       ctx.drawImage(cached, element.x, element.y, element.w, element.h);
     }
+    ctx.restore();
+    const borderWidth = Math.max(0, Math.min(16, element.borderWidth ?? 0));
+    if (borderWidth > 0) {
+      const radius = (Math.min(element.w, element.h) * rounding) / 100;
+      ctx.lineWidth = borderWidth;
+      ctx.strokeStyle = "#2a1e14";
+      roundedRectPath(ctx, element.x, element.y, element.w, element.h, radius);
+      ctx.stroke();
+    }
+    ctx.restore();
     return;
   }
   if (!pending.has(element.src)) {

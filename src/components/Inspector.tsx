@@ -28,6 +28,8 @@ type Props = {
   onReplaceImage: () => void;
   onCropImage: (id: string, ratio: "16:9" | "4:3" | "1:1" | "source") => void;
   onFitImage: (id: string, fit: ImageFit) => void;
+  onManualCrop: (id: string) => void;
+  onClearCrop: (id: string) => void;
   onResizeTable: (id: string, action: "row+" | "row-" | "col+" | "col-") => void;
 };
 
@@ -92,9 +94,13 @@ function NumberField({ label, value, onChange, step = 1, min }: { label: string;
   );
 }
 
-export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, onPatchElement, onPatchSlide, onPatchDeck, onAspect, onAlign, onDistribute, onAlignBaseline, onSetAlignBaseline, onLayerEdge, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage, onCropImage, onFitImage, onResizeTable }: Props) {
+export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, onPatchElement, onPatchSlide, onPatchDeck, onAspect, onAlign, onDistribute, onAlignBaseline, onSetAlignBaseline, onLayerEdge, onDelete, onDuplicate, onLayer, onTheme, onLayout, onReplaceImage, onCropImage, onFitImage, onManualCrop, onClearCrop, onResizeTable }: Props) {
   const animation = selected?.animation;
   const multi = selectedIds.length > 1;
+  const [mergeForm, setMergeForm] = useState({ row: 1, col: 1, rows: 2, cols: 1 });
+  useEffect(() => {
+    if (selected?.type === "table") setMergeForm({ row: 1, col: 1, rows: 2, cols: 1 });
+  }, [selected?.id, selected?.type]);
   const animated = orderedAnimated(slide);
   const animRank = selected && animation ? animated.findIndex((element) => element.id === selected.id) + 1 : 0;
   const moveAnimation = (edge: "first" | "last") => {
@@ -244,6 +250,7 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                     <button className={`style-toggle${selected.italic ? " active" : ""}`} title="斜体" onClick={() => onPatchElement(selected.id, { italic: !selected.italic }, true)}><i>I</i></button>
                     <button className={`style-toggle${selected.underline ? " active" : ""}`} title="下划线" onClick={() => onPatchElement(selected.id, { underline: !selected.underline }, true)}><u>U</u></button>
                     <button className={`style-toggle${selected.strike ? " active" : ""}`} title="删除线" onClick={() => onPatchElement(selected.id, { strike: !selected.strike }, true)}><s>S</s></button>
+                    <button className={`style-toggle${selected.bullet ? " active" : ""}`} title="项目符号" onClick={() => onPatchElement(selected.id, { bullet: !selected.bullet }, true)}>•</button>
                     <span className="style-note">斜体 / 下划线 / 删除线</span>
                   </div>
                 )}
@@ -264,6 +271,97 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                         <button onClick={() => onResizeTable(selected.id, "col-")}>−列</button>
                       </div>
                     </div>
+                    {(() => {
+                      const sizes = tableSize(selected.rows ?? []);
+                      const cols = Math.max(1, sizes.cols);
+                      const raw = selected.colWidths && selected.colWidths.length === cols ? selected.colWidths : Array.from({ length: cols }, () => 1);
+                      const total = raw.reduce((sum, value) => sum + Math.max(0.01, value), 0);
+                      return (
+                        <div className="table-widths">
+                          <div className="table-widths-head">
+                            <span>列宽 %</span>
+                            <button onClick={() => onPatchElement(selected.id, { colWidths: Array.from({ length: cols }, () => 1) }, true)}>均分</button>
+                          </div>
+                          <div className="table-widths-grid">
+                            {raw.map((value, column) => (
+                              <label key={column} className="field mini">
+                                <span>{column + 1}</span>
+                                <input
+                                  type="number"
+                                  min={5}
+                                  max={90}
+                                  value={Math.round((Math.max(0.01, value) / total) * 100)}
+                                  onChange={(event) => {
+                                    const target = Math.min(90, Math.max(5, Number(event.target.value) || 5));
+                                    const others = raw.reduce((sum, value, i) => i === column ? sum : sum + Math.max(0.01, value), 0);
+                                    const scale = others > 0 ? (100 - target) / others : 0;
+                                    const next = raw.map((value, i) => i === column ? target : Math.max(0.01, value * scale));
+                                    onPatchElement(selected.id, { colWidths: next }, false);
+                                  }}
+                                  onBlur={() => onPatchElement(selected.id, {}, true)}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })()}
+                    {(() => {
+                      const rowsData = (selected.rows ?? []).map((row) => [...row]);
+                      const sizes = tableSize(rowsData);
+                      const rowLimit = Math.max(1, sizes.rows);
+                      const colLimit = Math.max(1, sizes.cols);
+                      const merges = selected.merges ?? [];
+                      const mergeAt = merges.find((merge) => merge.row === mergeForm.row - 1 && merge.col === mergeForm.col - 1);
+                      const mergeCells = () => {
+                        const row = Math.max(0, Math.min(rowLimit - 1, mergeForm.row - 1));
+                        const col = Math.max(0, Math.min(colLimit - 1, mergeForm.col - 1));
+                        const spanRows = Math.max(1, Math.min(mergeForm.rows, rowLimit - row));
+                        const spanCols = Math.max(1, Math.min(mergeForm.cols, colLimit - col));
+                        if (spanRows * spanCols < 2) return;
+                        const next = rowsData.map((line) => [...line]);
+                        let text = next[row]?.[col] ?? "";
+                        for (let r = row; r < row + spanRows; r += 1) {
+                          for (let c = col; c < col + spanCols; c += 1) {
+                            if (r === row && c === col) continue;
+                            const value = (next[r]?.[c] ?? "").trim();
+                            if (value) text = text ? `${text} ${value}` : value;
+                            if (next[r]) next[r][c] = "";
+                          }
+                        }
+                        if (next[row]) next[row][col] = text;
+                        const overlaps = (other: { row: number; col: number; rows: number; cols: number }) =>
+                          row < other.row + other.rows && other.row < row + spanRows && col < other.col + other.cols && other.col < col + spanCols;
+                        const kept = merges.filter((merge) => !overlaps(merge));
+                        onPatchElement(selected.id, { rows: next, merges: [...kept, { row, col, rows: spanRows, cols: spanCols }] }, true);
+                      };
+                      const splitCell = () => {
+                        const row = Math.max(0, Math.min(rowLimit - 1, mergeForm.row - 1));
+                        const col = Math.max(0, Math.min(colLimit - 1, mergeForm.col - 1));
+                        const kept = merges.filter((merge) => !(row >= merge.row && row < merge.row + merge.rows && col >= merge.col && col < merge.col + merge.cols));
+                        onPatchElement(selected.id, { merges: kept }, true);
+                      };
+                      return (
+                        <div className="table-widths">
+                          <div className="table-widths-head">
+                            <span>合并单元格</span>
+                            <span className="table-merge-count">{merges.length ? `${merges.length} 处合并` : "未合并"}</span>
+                          </div>
+                          <div className="table-merge-grid">
+                            <label className="field mini"><span>行</span><input type="number" min={1} max={rowLimit} value={mergeForm.row} onChange={(event) => setMergeForm({ ...mergeForm, row: Math.max(1, Math.min(rowLimit, Number(event.target.value) || 1)) })} /></label>
+                            <label className="field mini"><span>列</span><input type="number" min={1} max={colLimit} value={mergeForm.col} onChange={(event) => setMergeForm({ ...mergeForm, col: Math.max(1, Math.min(colLimit, Number(event.target.value) || 1)) })} /></label>
+                            <label className="field mini"><span>跨行</span><input type="number" min={1} max={rowLimit} value={mergeForm.rows} onChange={(event) => setMergeForm({ ...mergeForm, rows: Math.max(1, Math.min(rowLimit, Number(event.target.value) || 1)) })} /></label>
+                            <label className="field mini"><span>跨列</span><input type="number" min={1} max={colLimit} value={mergeForm.cols} onChange={(event) => setMergeForm({ ...mergeForm, cols: Math.max(1, Math.min(colLimit, Number(event.target.value) || 1)) })} /></label>
+                          </div>
+                          <div className="table-tools">
+                            <button onClick={mergeCells}>合并</button>
+                            <button onClick={splitCell} disabled={!merges.length}>拆分</button>
+                            <button onClick={() => onPatchElement(selected.id, { merges: [] }, true)} disabled={!merges.length}>全部拆分</button>
+                          </div>
+                          <p className="hint-line">{mergeAt ? `当前起始格已是 ${mergeAt.rows}×${mergeAt.cols} 合并区域` : "以「行 / 列」为起始格，按跨行跨列合并；也可在画布上拖选单元格后点「合并 N×N」。被合并格文字会并入起始格。"}</p>
+                        </div>
+                      );
+                    })()}
                   </>
                 )}
                 <ColorField label="填充" value={selected.fill} onChange={(value) => onPatchElement(selected.id, { fill: value }, true)} />
@@ -285,6 +383,38 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                   <button onClick={() => onCropImage(selected.id, "1:1")}>裁 1:1</button>
                   <button onClick={() => onCropImage(selected.id, "source")}>原图比例</button>
                 </div>
+                <button className="block-button crop-manual" onClick={() => onManualCrop(selected.id)}>
+                  {selected.crop ? "重新手动裁剪" : "手动裁剪框"}
+                </button>
+                {selected.crop ? <button className="block-button" onClick={() => onClearCrop(selected.id)}>清除裁剪</button> : null}
+                <div className="field-row">
+                  <NumberField
+                    label="圆角 %"
+                    value={selected.rounding ?? 0}
+                    min={0}
+                    onChange={(value) => onPatchElement(selected.id, { rounding: Math.max(0, Math.min(50, value)) }, true)}
+                  />
+                  <span className="hint inline-hint">相对短边，0–50%</span>
+                </div>
+                <div className="crop-grid shadow-grid">
+                  <button className={(selected.shadow ?? "none") === "none" ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { shadow: "none" }, true)}>无阴影</button>
+                  <button className={selected.shadow === "soft" ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { shadow: "soft" }, true)}>轻阴影</button>
+                  <button className={selected.shadow === "strong" ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { shadow: "strong" }, true)}>重阴影</button>
+                </div>
+                <div className="crop-grid shadow-grid">
+                  <button className={!(selected.borderWidth ?? 0) ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { borderWidth: 0 }, true)}>无边框</button>
+                  <button className={selected.borderWidth === 1 ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { borderWidth: 1 }, true)}>细边框</button>
+                  <button className={selected.borderWidth === 3 ? "active-soft" : ""} onClick={() => onPatchElement(selected.id, { borderWidth: 3 }, true)}>粗边框</button>
+                </div>
+                <div className="field-row">
+                  <NumberField
+                    label="不透明 %"
+                    value={selected.opacity ?? 100}
+                    min={10}
+                    onChange={(value) => onPatchElement(selected.id, { opacity: Math.max(10, Math.min(100, value)) }, true)}
+                  />
+                  <span className="hint inline-hint">10–100%</span>
+                </div>
                 <p className="hint">填充框会居中裁掉多余部分；拉伸会把整张图压进框内。{selected.naturalW ? ` 源图 ${selected.naturalW}×${selected.naturalH}` : ""}</p>
               </section>
             )}
@@ -303,6 +433,12 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                 <button className="ghost-mini" onClick={() => onPatchElement(selected.id, { rotation: ((selected.rotation ?? 0) - 90 + 540) % 360 - 180 }, true)}>左转 90°</button>
                 <button className="ghost-mini" onClick={() => onPatchElement(selected.id, { rotation: ((selected.rotation ?? 0) + 90 + 540) % 360 - 180 }, true)}>右转 90°</button>
               </div>
+              {selected.type === "image" ? (
+                <div className="field-row">
+                  <button className={`ghost-mini${selected.flipH ? " active" : ""}`} onClick={() => onPatchElement(selected.id, { flipH: !selected.flipH }, true)}>水平翻转</button>
+                  <button className={`ghost-mini${selected.flipV ? " active" : ""}`} onClick={() => onPatchElement(selected.id, { flipV: !selected.flipV }, true)}>垂直翻转</button>
+                </div>
+              ) : null}
               <div className="align-grid">
                 <button onClick={() => onAlign("left")}>左对齐</button>
                 <button onClick={() => onAlign("centerH")}>水平居中</button>

@@ -56,7 +56,77 @@ const textDecor = (element: SlideElement) => ({
   ...(element.strike ? { strike: "sngStrike" as const } : {}),
 });
 
-const imageSizing = (element: SlideElement, box: { w: number; h: number }) => {
+const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+  const img = new Image();
+  img.onload = () => resolve(img);
+  img.onerror = () => reject(new Error("图片解码失败"));
+  img.src = src;
+});
+
+async function prepareImageData(element: SlideElement): Promise<string> {
+  const src = element.src;
+  const rounding = Math.max(0, Math.min(50, element.rounding ?? 0));
+  if (!src || (!element.crop && rounding <= 0)) return src ?? "";
+  const img = await loadImage(src);
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  let sx = 0;
+  let sy = 0;
+  let sw = nw;
+  let sh = nh;
+  if (element.crop) {
+    sx = Math.max(0, Math.round(element.crop.x * nw));
+    sy = Math.max(0, Math.round(element.crop.y * nh));
+    sw = Math.max(1, Math.round(element.crop.w * nw));
+    sh = Math.max(1, Math.round(element.crop.h * nh));
+  } else if (element.fit === "cover" && element.w > 0 && element.h > 0) {
+    const sourceRatio = nw / nh;
+    const targetRatio = element.w / element.h;
+    if (sourceRatio > targetRatio) {
+      sw = nh * targetRatio;
+      sx = (nw - sw) / 2;
+    } else {
+      sh = nw / targetRatio;
+      sy = (nh - sh) / 2;
+    }
+    sx = Math.round(sx);
+    sy = Math.round(sy);
+    sw = Math.round(sw);
+    sh = Math.round(sh);
+  }
+  const outW = Math.max(1, Math.min(2400, Math.round(element.w * 2)));
+  const outH = Math.max(1, Math.min(2400, Math.round(element.h * 2)));
+  const canvas = document.createElement("canvas");
+  canvas.width = outW;
+  canvas.height = outH;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return src;
+  if (rounding > 0) {
+    const radius = (Math.min(outW, outH) * rounding) / 100;
+    ctx.beginPath();
+    ctx.moveTo(radius, 0);
+    ctx.lineTo(outW - radius, 0);
+    ctx.quadraticCurveTo(outW, 0, outW, radius);
+    ctx.lineTo(outW, outH - radius);
+    ctx.quadraticCurveTo(outW, outH, outW - radius, outH);
+    ctx.lineTo(radius, outH);
+    ctx.quadraticCurveTo(0, outH, 0, outH - radius);
+    ctx.lineTo(0, radius);
+    ctx.quadraticCurveTo(0, 0, radius, 0);
+    ctx.closePath();
+    ctx.clip();
+  }
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+  return canvas.toDataURL("image/png");
+}
+
+const imageShadow = (element: SlideElement) => {
+  if (element.shadow === "soft") return { type: "outer" as const, color: "2A1E14", blur: 12, offset: 4, angle: 45, opacity: 0.28 };
+  if (element.shadow === "strong") return { type: "outer" as const, color: "2A1E14", blur: 20, offset: 7, angle: 45, opacity: 0.42 };
+  return undefined;
+};
+
+const imageSizing = (element: SlideElement, box: { w: number; h: number }) => {  if (element.crop || (element.rounding ?? 0) > 0) return {};
   if (element.fit !== "cover" || !element.naturalW || !element.naturalH) return {};
   const sourceRatio = element.naturalW / element.naturalH;
   const targetRatio = box.w / box.h;
@@ -111,20 +181,57 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
           ...textDecor(element), lineSpacingMultiple: element.lineHeight ?? 1.18, fit: "shrink", breakLine: false,
         });
       } else if (element.type === "image" && element.src) {
+        const data = await prepareImageData(element);
         target.addImage({
-          data: element.src, ...box, ...rotate, ...imageSizing(element, box),
+          data, ...box, ...rotate, flipH: !!element.flipH, flipV: !!element.flipV, shadow: imageShadow(element), transparency: Math.max(0, Math.min(95, 100 - (element.opacity ?? 100))), ...imageSizing(element, box),
         });
+        const borderWidth = Math.max(0, Math.min(16, element.borderWidth ?? 0));
+        if (borderWidth > 0) {
+          const rounding = Math.max(0, Math.min(50, element.rounding ?? 0));
+          target.addShape((rounding > 0 ? "roundRect" : "rect") as never, {
+            ...box, ...rotate,
+            fill: { color: "FFFFFF", transparency: 100 },
+            line: { color: "2A1E14", width: borderWidth * PT },
+            ...(rounding > 0 ? { rectRadius: (Math.min(box.w, box.h) * rounding) / 100 } : {}),
+          });
+        }
       } else if (element.type === "table") {
         const rows = element.rows ?? [["表头 1", "表头 2"], ["内容", "内容"]];
-        target.addTable(rows.map((row, rowIndex) => row.map((value) => ({
-          text: value,
-          options: {
-            fill: { color: rowIndex === 0 ? color(element.fill ?? "soft", deck, "F5F1EC") : color("panel", deck, "FFFFFF") },
-            color: rowIndex === 0 ? color("accent", deck, "E8590C") : color(element.color ?? "text", deck, "2A1E14"),
-            bold: rowIndex === 0,
-          },
-        }))), {
+        const cols = Math.max(1, ...rows.map((row) => row.length));
+        const ratios = element.colWidths && element.colWidths.length === cols ? element.colWidths : Array.from({ length: cols }, () => 1);
+        const totalRatio = ratios.reduce((sum, value) => sum + Math.max(0.01, value), 0);
+        const merges = (element.merges ?? []).filter((merge) => merge.rows * merge.cols > 1);
+        const covered = new Set<string>();
+        merges.forEach((merge) => {
+          for (let row = merge.row; row < merge.row + merge.rows; row += 1) {
+            for (let col = merge.col; col < merge.col + merge.cols; col += 1) {
+              if (row !== merge.row || col !== merge.col) covered.add(`${row}:${col}`);
+            }
+          }
+        });
+        const tableRows: PptxGenJS.TableRow[] = rows.map((row, rowIndex) => {
+          const cells: PptxGenJS.TableCell[] = [];
+          for (let col = 0; col < cols; col += 1) {
+            if (covered.has(`${rowIndex}:${col}`)) continue;
+            const merge = merges.find((item) => item.row === rowIndex && item.col === col);
+            const spanRows = merge ? Math.min(merge.rows, rows.length - rowIndex) : 1;
+            const spanCols = merge ? Math.min(merge.cols, cols - col) : 1;
+            cells.push({
+              text: row[col] ?? "",
+              options: {
+                fill: { color: rowIndex === 0 ? color(element.fill ?? "soft", deck, "F5F1EC") : color("panel", deck, "FFFFFF") },
+                color: rowIndex === 0 ? color("accent", deck, "E8590C") : color(element.color ?? "text", deck, "2A1E14"),
+                bold: rowIndex === 0,
+                ...(spanRows > 1 ? { rowspan: spanRows } : {}),
+                ...(spanCols > 1 ? { colspan: spanCols } : {}),
+              },
+            });
+          }
+          return cells;
+        });
+        target.addTable(tableRows, {
           ...box, fontFace: theme.font, fontSize: 12,
+          colW: ratios.map((value) => (box.w * Math.max(0.01, value)) / totalRatio),
           border: { type: "solid", color: color("muted", deck, "D7D2CC"), pt: 0.75 },
         });
       }

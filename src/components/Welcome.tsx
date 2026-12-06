@@ -21,7 +21,7 @@ export function Welcome({ recents, onNew, onOpen, onOpenRecent, onRemoveRecent }
           <span className="brand-tag">演示</span>
         </div>
         <div className="nav-right">
-          <span className="version">v1.8.0</span>
+          <span className="version">v1.10.0</span>
           <button className="nav-button" onClick={onOpen}>打开演示</button>
         </div>
       </header>
@@ -121,3 +121,4 @@ export function Welcome({ recents, onNew, onOpen, onOpenRecent, onRemoveRecent }
     </div>
   );
 }
+

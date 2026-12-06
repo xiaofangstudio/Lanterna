@@ -21,7 +21,11 @@ export type TransitionDirection = "up" | "down" | "left" | "right";
 export type LayoutKind = "title" | "content" | "two" | "image" | "blank";
 export type ImageFit = "stretch" | "cover";
 
+export type ImageCrop = { x: number; y: number; w: number; h: number };
+
 export type Animation = { kind: AnimKind; delay: number; duration: number; order: number };
+
+export type TableMerge = { row: number; col: number; rows: number; cols: number };
 
 export type SlideElement = {
   id: string;
@@ -36,6 +40,7 @@ export type SlideElement = {
   italic?: boolean;
   underline?: boolean;
   strike?: boolean;
+  bullet?: boolean;
   lineHeight?: number;
   color?: string;
   align?: "left" | "center" | "right";
@@ -47,8 +52,17 @@ export type SlideElement = {
   src?: string;
   naturalW?: number;
   naturalH?: number;
+  crop?: ImageCrop;
+  rounding?: number;
+  shadow?: "none" | "soft" | "strong";
+  opacity?: number;
+  flipH?: boolean;
+  flipV?: boolean;
+  borderWidth?: number;
   fit?: ImageFit;
   rows?: string[][];
+  colWidths?: number[];
+  merges?: TableMerge[];
   placeholder?: string;
   rotation?: number;
   animation?: Animation;
