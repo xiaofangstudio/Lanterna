@@ -36,16 +36,41 @@ type Props = {
   onReorder: (from: number, to: number) => void;
   onDuplicate: (index: number) => void;
   onDelete: (index: number) => void;
+  size: "small" | "normal" | "large";
+  onSize: (size: "small" | "normal" | "large") => void;
 };
 
-export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicate, onDelete }: Props) {
+const SIZES: Array<"small" | "normal" | "large"> = ["small", "normal", "large"];
+
+export function Thumbnails({ deck, index, onSelect, onAdd, onReorder, onDuplicate, onDelete, size, onSize }: Props) {
+  const listRef = useRef<HTMLDivElement>(null);
+  const sizeIndex = SIZES.indexOf(size);
+  const step = (delta: number) => {
+    const next = SIZES[Math.min(SIZES.length - 1, Math.max(0, sizeIndex + delta))];
+    if (next !== size) onSize(next);
+  };
+  useEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>(".thumb-item.active");
+    if (!list || !active) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < list.scrollTop) list.scrollTop = top - 8;
+    else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 8;
+  }, [index, size]);
   return (
     <aside className="thumb-rail">
       <div className="rail-head">
         <span>幻灯片</span>
-        <span className="rail-count">{deck.slides.length}</span>
+        <div className="rail-right">
+          <span className="rail-count">{deck.slides.length}</span>
+          <div className="rail-size" title="缩略图大小">
+            <button type="button" onClick={() => step(-1)} disabled={sizeIndex === 0} title="缩小缩略图" aria-label="缩小缩略图">−</button>
+            <button type="button" onClick={() => step(1)} disabled={sizeIndex === SIZES.length - 1} title="放大缩略图" aria-label="放大缩略图">＋</button>
+          </div>
+        </div>
       </div>
-      <div className="thumb-list">
+      <div className="thumb-list" ref={listRef}>
         {deck.slides.map((slide, slideIndex) => (
           <div
             key={slide.id}

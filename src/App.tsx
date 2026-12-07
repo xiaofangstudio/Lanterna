@@ -213,6 +213,13 @@ export default function App() {
   const [zoom, setZoom] = useState(0.6);
   const [ribbonTab, setRibbonTab] = useState<RibbonTab>("home");
   const [showThumbs, setShowThumbs] = useState(true);
+  const [thumbSize, setThumbSize] = useState<"small" | "normal" | "large">(() => {
+    try {
+      const saved = localStorage.getItem("lanterna.thumb-size.v1");
+      if (saved === "small" || saved === "normal" || saved === "large") return saved;
+    } catch { /* 本地存储不可用时用默认值 */ }
+    return "normal";
+  });
   const [historyTick, setHistoryTick] = useState(0);
   const past = useRef<Deck[]>([]);
   const future = useRef<Deck[]>([]);
@@ -346,6 +353,10 @@ export default function App() {
     setIndex(0); setSelectedIds([]); setEditingId(null); setDirty(false);
     past.current = []; future.current = []; setHistoryTick((value) => value + 1);
   };
+
+  useEffect(() => {
+    try { localStorage.setItem("lanterna.thumb-size.v1", thumbSize); } catch { /* 忽略隐私模式写入失败 */ }
+  }, [thumbSize]);
 
   useEffect(() => {
     if (screen !== "editor" || !path || !dirty || present || busy) return;
@@ -947,7 +958,7 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.15.0",
+      version: "1.16.0",
       getState: () => ({
         screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
         alignBaseline, presenting: !!present, findOpen,
@@ -1419,10 +1430,11 @@ export default function App() {
         </div>
       </header>
 
-      <div className={`editor-body${showThumbs ? "" : " no-thumbs"}`}>
+      <div className={`editor-body${showThumbs ? ` thumbs-${thumbSize}` : " no-thumbs"}`}>
         <Thumbnails
           deck={deck} index={index} onSelect={(at) => { setIndex(at); setSelectedIds([]); setEditingId(null); }}
           onAdd={addSlide} onReorder={reorderSlides} onDuplicate={duplicateSlide} onDelete={deleteSlide}
+          size={thumbSize} onSize={setThumbSize}
         />
         <main className="stage-column">
           <div className="stage-topline">

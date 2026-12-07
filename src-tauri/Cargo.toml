@@ -1,6 +1,6 @@
 [package]
 name = "lanterna"
-version = "1.15.0"
+version = "1.16.0"
 description = "Lanterna - 小方工作室演示文稿"
 authors = ["小方工作室"]
 license = "MIT"
