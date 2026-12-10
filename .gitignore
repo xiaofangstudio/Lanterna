@@ -17,6 +17,8 @@ tmp-e2e/
 
 # ===== 本机验收缓存 =====
 src/lib/_wb_entry.ts
+null
+tauri.nobuild.json
 review-*/webview*/
 review-*/edge-headless*/
 review-1.0/install-smoke/

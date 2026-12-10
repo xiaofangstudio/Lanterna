@@ -14,12 +14,15 @@ export type Theme = {
   decor: string;
 };
 
-export type ShapeKind = "rect" | "roundRect" | "ellipse" | "triangle" | "arrow" | "line";
+export type ShapeKind = "rect" | "roundRect" | "ellipse" | "triangle" | "arrow" | "line" | "star" | "pentagon" | "hexagon" | "chevron" | "cylinder" | "diamond";
 export type AnimKind = "fade" | "fly" | "zoom";
 export type TransitionKind = "fade" | "push" | "wipe" | "none";
 export type TransitionDirection = "up" | "down" | "left" | "right";
 export type LayoutKind = "title" | "content" | "two" | "image" | "blank";
 export type ImageFit = "stretch" | "cover";
+export type ChartKind = "column" | "bar" | "line" | "area" | "pie" | "doughnut" | "radar";
+export type ChartSeries = { name: string; values: number[] };
+export type ChartSpec = { kind: ChartKind; categories: string[]; series: ChartSeries[]; showLegend: boolean; showValues: boolean };
 
 export type ImageCrop = { x: number; y: number; w: number; h: number };
 
@@ -27,14 +30,35 @@ export type Animation = { kind: AnimKind; delay: number; duration: number; order
 
 export type TableMerge = { row: number; col: number; rows: number; cols: number };
 
+export type TextRun = {
+  text: string;
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  fontSize?: number;
+  fontFace?: string;
+  highlight?: string;
+};
+
+export type TextParagraph = {
+  runs: TextRun[];
+  align?: "left" | "center" | "right";
+  lineHeight?: number;
+  spaceBefore?: number;
+  spaceAfter?: number;
+  bullet?: string;
+};
+
 export type SlideElement = {
   id: string;
-  type: "text" | "shape" | "image" | "table";
+  type: "text" | "shape" | "image" | "table" | "chart";
   x: number;
   y: number;
   w: number;
   h: number;
   text?: string;
+  paragraphs?: TextParagraph[];
   fontSize?: number;
   fontWeight?: number;
   italic?: boolean;
@@ -43,13 +67,19 @@ export type SlideElement = {
   bullet?: boolean;
   lineHeight?: number;
   color?: string;
+  fontFace?: string;
+  textStroke?: string;
+  textStrokeWidth?: number;
   align?: "left" | "center" | "right";
   valign?: "top" | "middle" | "bottom";
   fill?: string;
+  fillGradient?: { angle: number; stops: { pos: number; color: string }[] };
   stroke?: string;
   strokeWidth?: number;
   shape?: ShapeKind;
   src?: string;
+  video?: string;
+  audio?: string;
   naturalW?: number;
   naturalH?: number;
   crop?: ImageCrop;
@@ -63,8 +93,10 @@ export type SlideElement = {
   rows?: string[][];
   colWidths?: number[];
   merges?: TableMerge[];
+  chart?: ChartSpec;
   placeholder?: string;
   rotation?: number;
+  groupId?: string;
   animation?: Animation;
 };
 
@@ -74,9 +106,12 @@ export type Slide = {
   transition: TransitionKind;
   transitionDir?: TransitionDirection;
   background?: string;
+  backgroundGradient?: { angle: number; stops: { pos: number; color: string }[] };
+  backgroundImage?: string;
   notes: string;
   durationSec?: number;
   hidden?: boolean;
+  section?: string;
   elements: SlideElement[];
 };
 

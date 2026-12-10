@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { invoke } from "@tauri-apps/api/core";
 import { CanvasStage } from "./components/CanvasStage";
 import { CropDialog } from "./components/CropDialog";
 import { FindPanel } from "./components/FindPanel";
@@ -8,7 +9,7 @@ import { Inspector } from "./components/Inspector";
 import { Present } from "./components/Present";
 import { Thumbnails } from "./components/Thumbnails";
 import { Welcome } from "./components/Welcome";
-import type { AnimKind, Deck, ImageCrop, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "./lib/model";
+import type { AnimKind, ChartKind, Deck, ImageCrop, LayoutKind, Slide, SlideElement, ThemeId, TransitionDirection, TransitionKind } from "./lib/model";
 import { THEMES, cloneDeck, cloneSlide, freshDeck, layoutSlide, themeOf, uid } from "./lib/model";
 import { buildHandoutHtml, buildPdfHtml, buildPlaybackHtml } from "./lib/exportHtml";
 import { deckToPptx, pptxToDeck } from "./lib/pptx";
@@ -30,6 +31,9 @@ const shapeOptions: { shape: SlideElement["shape"]; label: string; glyph: string
   { shape: "rect", label: "矩形", glyph: "▭" }, { shape: "roundRect", label: "圆角矩形", glyph: "▢" },
   { shape: "ellipse", label: "椭圆", glyph: "◯" }, { shape: "triangle", label: "三角形", glyph: "△" },
   { shape: "arrow", label: "箭头", glyph: "➜" }, { shape: "line", label: "线条", glyph: "—" },
+  { shape: "star", label: "五角星", glyph: "★" }, { shape: "pentagon", label: "五边形", glyph: "⬟" },
+  { shape: "hexagon", label: "六边形", glyph: "⬢" }, { shape: "chevron", label: "箭头块", glyph: "❯" },
+  { shape: "cylinder", label: "圆柱", glyph: "▮" }, { shape: "diamond", label: "菱形", glyph: "◆" },
 ];
 
 const transitionOptions: { id: TransitionKind; label: string }[] = [
@@ -67,6 +71,7 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     shape: <><rect x="2.5" y="2.5" width="7" height="7" rx="1" /><circle cx="11" cy="11" r="3.2" /></>,
     image: <><rect x="2" y="3" width="12" height="10" rx="1.5" /><path d="m2.5 10 3.5-3 3 3 2-2 3 3.5" /><circle cx="5.5" cy="6" r="1" /></>,
     table: <><rect x="2" y="3" width="12" height="10" rx="1" /><path d="M2 7h12M7 7v6M11 7v6" /></>,
+    chart: <><path d="M2 13h12M3 13V9M7 13V5M11 13V8M14 13V3" /><path d="m2.5 6 3.5-2 4 1.5 4-3" /></>,
     layout: <><rect x="2" y="3" width="12" height="10" rx="1" /><path d="M2 6h12M7 6v7" /></>,
     theme: <><circle cx="8" cy="8" r="5.5" /><path d="M8 2.5a5.5 5.5 0 0 1 0 11" /><circle cx="10.5" cy="5.5" r=".8" /><circle cx="10.5" cy="10.5" r=".8" /></>,
     transition: <><path d="M2 8h12M10 4l4 4-4 4" /></>,
@@ -93,6 +98,9 @@ function Icon({ name, size = 16 }: { name: string; size?: number }) {
     toBack: <><rect x="6" y="3" width="8" height="8" rx="1" /><path d="M10 3v8H2V4h3" /></>,
     up: <><path d="M8 13V3M4 7l4-4 4 4" /></>,
     down: <><path d="M8 3v10M4 9l4 4 4-4" /></>,
+    group: <><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /><path d="M7 4.5h2M4.5 7v2" /></>,
+    ungroup: <><rect x="2" y="2" width="5" height="5" rx="1" /><rect x="9" y="9" width="5" height="5" rx="1" /><path d="m7 5 2-2M11 3h2v2" /></>,
+    rotate: <><path d="M3 8a5 5 0 1 1 2 4" /><path d="M3 4v4h4" /></>,
     animation: <><path d="M3 8h5M10 3l3 5-3 5" /><circle cx="3" cy="8" r="1.5" /></>,
     screen: <><rect x="2" y="3" width="12" height="8" rx="1" /><path d="M5 14h6M8 11v3" /><path d="M5 7h6" /></>,
     zoomIn: <><circle cx="7" cy="7" r="4" /><path d="m10 10 4 4M7 5v4M5 7h4" /></>,
@@ -202,6 +210,14 @@ export default function App() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [recents, setRecents] = useState<Recent[]>(() => loadRecent());
   const [notesOpen, setNotesOpen] = useState(false);
+  const [sectionDraft, setSectionDraft] = useState("");
+  useEffect(() => {
+    setSectionDraft(deck.slides[index]?.section ?? "");
+  }, [index, deck.slides[index]?.section]);
+  const commitSection = () => {
+    const next = sectionDraft.trim();
+    patchSlide({ section: next || undefined });
+  };
   const [findOpen, setFindOpen] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [toast, setToast] = useState<Toast>(null);
@@ -221,6 +237,8 @@ export default function App() {
     return "normal";
   });
   const [historyTick, setHistoryTick] = useState(0);
+  const [slideSel, setSlideSel] = useState<number[]>([]);
+  const slideAnchor = useRef(0);
   const past = useRef<Deck[]>([]);
   const future = useRef<Deck[]>([]);
   const lastHistory = useRef({ key: "", at: 0 });
@@ -233,8 +251,7 @@ export default function App() {
     toastTimer.current = window.setTimeout(() => setToast(null), 3200);
   };
 
-  const pushHistory = (key = "change") => {
-    const now = performance.now();
+  const pushHistory = (key = "change") => {    const now = performance.now();
     if (key === lastHistory.current.key && now - lastHistory.current.at < 900) {
       lastHistory.current.at = now;
       return;
@@ -420,6 +437,36 @@ export default function App() {
   }, [present, screen, selectedIds, index, path, dirty]);
 
   const slide = deck.slides[index] ?? deck.slides[0];
+  const notesOf = (value: string | undefined) => (value ?? "").replace(/\s+/g, "").length;
+  const notesCount = notesOf(slide?.notes);
+  const deckNotesCount = deck.slides.reduce((sum, item) => sum + notesOf(item.notes), 0);
+  const speakTime = (chars: number) => {
+    if (!chars) return "0 秒";
+    const seconds = Math.max(1, Math.round(chars / 4));
+    const minutes = Math.floor(seconds / 60);
+    return minutes > 0 ? `${minutes} 分 ${seconds % 60} 秒` : `${seconds} 秒`;
+  };
+  const copyNotes = async (scope: "page" | "all") => {
+    const text = scope === "page"
+      ? (slide?.notes ?? "").trim()
+      : deck.slides
+        .map((item, at) => {
+          const body = (item.notes ?? "").trim();
+          return body ? `第 ${at + 1} 页\n${body}` : "";
+        })
+        .filter(Boolean)
+        .join("\n\n");
+    if (!text) {
+      notify("这一页还没有写讲稿", "warn");
+      return;
+    }
+    try {
+      await invoke("copy_text", { text });
+      notify(scope === "page" ? "本页讲稿已复制" : "全部讲稿已复制");
+    } catch {
+      notify("剪贴板写入失败，可先导出 PDF 含备注", "error");
+    }
+  };
   const liveIds = selectedIds.filter((id) => slide?.elements.some((element) => element.id === id));
   const selectedId = liveIds[liveIds.length - 1] ?? null;
   const selectedElements = slide?.elements.filter((element) => liveIds.includes(element.id)) ?? [];
@@ -436,6 +483,25 @@ export default function App() {
   const toggleSelect = (id: string) => {
     setSelectedIds((current) => (current.includes(id) ? current.filter((item) => item !== id) : [...current, id]));
   };
+  const groupSelected = () => {
+    if (selectedIds.length < 2) return;
+    const groupId = uid("grp");
+    updateSlide((current) => ({
+      ...current,
+      elements: current.elements.map((element) => selectedIds.includes(element.id) ? { ...element, groupId } : element),
+    }), "group");
+    notify(`已组合 ${selectedIds.length} 个对象`);
+  };
+  const ungroupSelected = () => {
+    const groupIds = new Set(slide?.elements.filter((element) => selectedIds.includes(element.id) && element.groupId).map((element) => element.groupId));
+    if (!groupIds.size) return;
+    updateSlide((current) => ({
+      ...current,
+      elements: current.elements.map((element) => element.groupId && groupIds.has(element.groupId) ? { ...element, groupId: undefined } : element),
+    }), "ungroup");
+    notify(`已取消 ${groupIds.size} 个组合`);
+  };
+  const groupCount = new Set(slide?.elements.filter((element) => selectedIds.includes(element.id) && element.groupId).map((element) => element.groupId)).size;
 
   const patchElement = (id: string, patch: Partial<SlideElement>, _commit = true) => {
     if (Object.keys(patch).length === 0) return;
@@ -591,6 +657,26 @@ export default function App() {
       id: uid("el"), type: "table", x: 220, y: 220, w: 840, h: 300, rows: [
         ["项目", "说明", "状态"], ["画布", "吸附与对齐", "完成"], ["导出", "PDF / PNG / HTML", "完成"],
       ], fill: "soft",
+    };
+    updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
+    setSelectedIds([element.id]);
+    setMenu(null);
+    return element;
+  };
+
+  const addChart = (kind: ChartKind = "column") => {
+    pushHistory("add-chart");
+    const element: SlideElement = {
+      id: uid("el"), type: "chart", x: 300, y: 190, w: 680, h: 400,
+      text: kind === "pie" || kind === "doughnut" ? "渠道占比" : "季度业绩",
+      chart: {
+        kind,
+        categories: kind === "pie" || kind === "doughnut" ? ["直销", "渠道", "线上", "其他"] : ["Q1", "Q2", "Q3", "Q4"],
+        series: kind === "pie" || kind === "doughnut"
+          ? [{ name: "占比", values: [38, 27, 21, 14] }]
+          : [{ name: "2025", values: [32, 45, 38, 52] }, { name: "2026", values: [41, 49, 56, 63] }],
+        showLegend: true, showValues: kind === "pie" || kind === "doughnut",
+      },
     };
     updateSlide((current) => ({ ...current, elements: [...current.elements, element] }));
     setSelectedIds([element.id]);
@@ -767,9 +853,75 @@ export default function App() {
     setSelectedIds([]);
   };
 
+  const pickSlide = (at: number, shift: boolean, additive: boolean) => {
+    if (shift) {
+      const lo = Math.min(slideAnchor.current, at);
+      const hi = Math.max(slideAnchor.current, at);
+      const range: number[] = [];
+      for (let i = lo; i <= hi; i += 1) range.push(i);
+      setSlideSel(range);
+    } else if (additive) {
+      slideAnchor.current = at;
+      setSlideSel((prev) => (prev.includes(at) ? prev.filter((item) => item !== at) : [...prev, at]));
+      return;
+    } else {
+      setSlideSel([]);
+    }
+    slideAnchor.current = at;
+    setIndex(at);
+    setSelectedIds([]);
+    setEditingId(null);
+  };
+
+  const duplicateSelectedSlides = () => {
+    const picks = [...slideSel].sort((a, b) => a - b).filter((at) => deck.slides[at]);
+    if (!picks.length) return;
+    pushHistory("duplicate-slides");
+    const copies = picks.map((at) => {
+      const copy = cloneSlide(deck.slides[at]);
+      copy.id = uid("slide");
+      copy.elements = copy.elements.map((element) => ({ ...element, id: uid("el") }));
+      return copy;
+    });
+    const after = picks[picks.length - 1];
+    updateDeck((current) => ({
+      ...current,
+      slides: [...current.slides.slice(0, after + 1), ...copies, ...current.slides.slice(after + 1)],
+    }));
+    setIndex(after + 1);
+    setSelectedIds([]);
+    setSlideSel([]);
+    notify(`已复制 ${copies.length} 页，接在选区之后`);
+  };
+
+  const deleteSelectedSlides = () => {
+    const picked = new Set(slideSel);
+    if (!picked.size) return;
+    if (deck.slides.length - picked.size < 1) { notify("至少保留一页", "warn"); return; }
+    pushHistory("delete-slides");
+    updateDeck((current) => ({
+      ...current,
+      slides: current.slides.filter((_, slideIndex) => !picked.has(slideIndex)),
+    }));
+    setIndex((value) => Math.max(0, Math.min(value, deck.slides.length - picked.size - 1)));
+    setSlideSel([]);
+    setSelectedIds([]);
+    notify(`已删除 ${picked.size} 页（Ctrl+Z 可撤销）`);
+  };
+
+  const setSelectedHidden = (hidden: boolean) => {
+    const picked = new Set(slideSel);
+    if (!picked.size) return;
+    pushHistory("hide-slides");
+    updateDeck((current) => ({
+      ...current,
+      slides: current.slides.map((slide, slideIndex) => (picked.has(slideIndex) ? { ...slide, hidden } : slide)),
+    }));
+    notify(hidden ? `已隐藏 ${picked.size} 页（放映时跳过）` : `已恢复 ${picked.size} 页`);
+  };
+
   const reorderSlides = (from: number, to: number) => {
-    pushHistory("reorder");
-    updateDeck((current) => {
+    pushHistory("reorder");    updateDeck((current) => {
       const slides = [...current.slides];
       const [moved] = slides.splice(from, 1);
       slides.splice(to, 0, moved);
@@ -788,7 +940,7 @@ export default function App() {
 
   const applyTheme = (themeId: ThemeId) => {
     pushHistory("theme");
-    updateDeck((current) => ({ ...current, theme: themeId, slides: current.slides.map((item) => ({ ...item, background: undefined })) }));
+    updateDeck((current) => ({ ...current, theme: themeId, slides: current.slides.map((item) => ({ ...item, background: undefined, backgroundGradient: undefined, backgroundImage: undefined })) }));
     setMenu(null);
   };
 
@@ -958,7 +1110,7 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.16.0",
+      version: "1.27.0",
       getState: () => ({
         screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
         alignBaseline, presenting: !!present, findOpen,
@@ -975,9 +1127,11 @@ export default function App() {
       go: (at: number) => { setIndex(Math.max(0, Math.min(at, deckRef.current.slides.length - 1))); setSelectedIds([]); setEditingId(null); },
       select: (id: string | null) => setSelection(id ? [id] : []),
       selectMany: (ids: string[]) => setSelection(ids.filter(Boolean)),
+      group: () => groupSelected(),
+      ungroup: () => ungroupSelected(),
       toggleSelect: (id: string) => toggleSelect(id),
       clearSelection: () => setSelection([]),
-      addText, addShape: (shape: SlideElement["shape"]) => addShape(shape), addTable,
+      addText, addShape: (shape: SlideElement["shape"]) => addShape(shape), addTable, addChart: (kind: ChartKind) => addChart(kind),
       addImageFile: (file: string, x?: number, y?: number, w?: number, h?: number) => addImagePath(file, x, y, w, h),
       addSlide, duplicateSlide, deleteSlide,
       setText: (id: string, text: string) => patchElement(id, { text }),
@@ -1002,7 +1156,7 @@ export default function App() {
       distribute: (axis: DistributeAxis) => distributeSelected(axis),
       setAlignBaseline: (baseline: AlignBaseline) => setAlignBaseline(baseline),
       layerEdge: (edge: "front" | "back") => layerSelectedTo(edge),
-      setBackground: (color?: string) => patchSlide({ background: color }),
+      setBackground: (color?: string) => patchSlide({ background: color, backgroundGradient: undefined, backgroundImage: undefined }),
       setNotes: (text: string) => patchSlide({ notes: text }),
       toggleNotes: () => setNotesOpen((value) => !value),
       setTransition: (transition: TransitionKind) => patchSlide({ transition, transitionDir: transition === "push" || transition === "wipe" ? slide.transitionDir : undefined }),
@@ -1151,6 +1305,35 @@ export default function App() {
                   <RibbonAction icon="trash" label="删除页" disabled={deck.slides.length <= 1} onClick={() => deleteSlide(index)} />
                 </RibbonStack>
               </RibbonGroup>
+              <RibbonGroup label="分节">
+                <div className="rb-field" title="给这一页起节名，它就成为新一节的起点">
+                  <input
+                    className="rb-input"
+                    value={sectionDraft}
+                    placeholder="节名，如「市场分析」"
+                    aria-label="当前页所属节名"
+                    onChange={(event) => setSectionDraft(event.target.value)}
+                    onBlur={commitSection}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        commitSection();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                  />
+                </div>
+                <RibbonStack>
+                  <RibbonAction icon="slide" label="设为起点" onClick={commitSection} />
+                  <RibbonAction
+                    icon="trash"
+                    label="清除节"
+                    onClick={() => {
+                      setSectionDraft("");
+                      patchSlide({ section: undefined });
+                    }}
+                  />
+                </RibbonStack>
+              </RibbonGroup>
               <RibbonGroup label="字体">
                 <div className="rb-font-row">
                   <button className={`rb-format${(selected?.fontWeight ?? 400) >= 700 ? " active" : ""}`} disabled={!hasText} title="加粗" aria-label="加粗" onClick={() => selected && patchElement(selected.id, { fontWeight: (selected.fontWeight ?? 400) >= 700 ? 400 : 700 })}><b>B</b></button>
@@ -1210,6 +1393,10 @@ export default function App() {
                   <RibbonAction icon="toFront" label="置于顶层" disabled={!selected} onClick={() => layerSelectedTo("front")} />
                   <RibbonAction icon="toBack" label="置于底层" disabled={!selected} onClick={() => layerSelectedTo("back")} />
                 </RibbonStack>
+                <RibbonStack>
+                  <RibbonAction icon="group" label="组合" hint="至少选两个对象" disabled={selectedIds.length < 2} onClick={groupSelected} />
+                  <RibbonAction icon="ungroup" label="取消组合" disabled={groupCount === 0} onClick={ungroupSelected} />
+                </RibbonStack>
               </RibbonGroup>
               <RibbonGroup label="编辑">
                 <RibbonAction variant="large" icon="search" label="查找" hint="查找替换 Ctrl+F" onClick={() => setFindOpen(true)} />
@@ -1237,6 +1424,16 @@ export default function App() {
               <RibbonGroup label="插图">
                 <RibbonAction variant="large" icon="image" label="图片" onClick={() => void insertImage()} />
                 <RibbonAction variant="large" icon="table" label="表格" onClick={addTable} />
+              </RibbonGroup>
+              <RibbonGroup label="图表">
+                <RibbonAction variant="large" icon="chart" label="图表" hint="插入原生可编辑图表" onClick={() => addChart("column")} />
+                <div className="rb-shape-row">
+                  {([
+                    ["column", "柱"], ["bar", "条"], ["line", "线"], ["area", "面"], ["radar", "雷"], ["pie", "饼"], ["doughnut", "环"],
+                  ] as [ChartKind, string][]).map(([kind, glyph]) => (
+                    <button key={kind} className="rb-shape" title={`${glyph}图`} aria-label={`${glyph}图`} onClick={() => addChart(kind)}>{glyph}</button>
+                  ))}
+                </div>
               </RibbonGroup>
               <RibbonGroup label="版式">
                 <div className="rb-layout-row">
@@ -1291,8 +1488,8 @@ export default function App() {
               </RibbonGroup>
               <RibbonGroup label="背景">
                 <div className="rb-stack horizontal">
-                  <input className="rb-color" type="color" value={slide?.background ?? "#fffdf9"} aria-label="页面背景色" onChange={(event) => patchSlide({ background: event.target.value }, false)} onBlur={() => patchSlide({}, true)} />
-                  <button className="rb-choice" onClick={() => patchSlide({ background: undefined })}>跟随主题</button>
+                  <input className="rb-color" type="color" value={slide?.background ?? "#fffdf9"} aria-label="页面背景色" onChange={(event) => patchSlide({ background: event.target.value, backgroundGradient: undefined, backgroundImage: undefined }, false)} onBlur={() => patchSlide({}, true)} />
+                  <button className="rb-choice" onClick={() => patchSlide({ background: undefined, backgroundGradient: undefined, backgroundImage: undefined })}>跟随主题</button>
                 </div>
               </RibbonGroup>
             </>
@@ -1432,8 +1629,12 @@ export default function App() {
 
       <div className={`editor-body${showThumbs ? ` thumbs-${thumbSize}` : " no-thumbs"}`}>
         <Thumbnails
-          deck={deck} index={index} onSelect={(at) => { setIndex(at); setSelectedIds([]); setEditingId(null); }}
+          deck={deck} index={index} selected={slideSel}
+          onPick={pickSlide}
           onAdd={addSlide} onReorder={reorderSlides} onDuplicate={duplicateSlide} onDelete={deleteSlide}
+          onDeleteSelected={deleteSelectedSlides} onDuplicateSelected={duplicateSelectedSlides} onClearSelected={() => setSlideSel([])}
+          onHideSelected={() => setSelectedHidden(true)}
+          onShowSelected={() => setSelectedHidden(false)}
           size={thumbSize} onSize={setThumbSize}
         />
         <main className="stage-column">
@@ -1459,8 +1660,32 @@ export default function App() {
           />
           {notesOpen && (
             <div className="notes-drawer">
-              <div className="notes-head"><Icon name="notes" /><span>讲者备注</span><button onClick={() => setNotesOpen(false)}>收起</button></div>
+              <div className="notes-head">
+                <Icon name="notes" />
+                <span>讲者备注 · 第 {index + 1} 页</span>
+                <div className="notes-tools">
+                  <button
+                    onClick={() => void copyNotes("page")}
+                    disabled={!(slide?.notes ?? "").trim()}
+                    title="复制本页讲稿"
+                  >
+                    复制本页
+                  </button>
+                  <button
+                    onClick={() => void copyNotes("all")}
+                    disabled={!deck.slides.some((item) => (item.notes ?? "").trim())}
+                    title="复制全部讲稿（带页码标题）"
+                  >
+                    复制全部
+                  </button>
+                  <button onClick={() => setNotesOpen(false)}>收起</button>
+                </div>
+              </div>
               <textarea value={slide?.notes ?? ""} placeholder="写在这一页的讲稿、提醒或时间点，放映时在讲者视图可见" onChange={(event) => patchSlide({ notes: event.target.value })} />
+              <div className="notes-foot">
+                <span>本页 {notesCount} 字 · 约 {speakTime(notesCount)}</span>
+                <span>全篇 {deckNotesCount} 字 · 约 {speakTime(deckNotesCount)}</span>
+              </div>
             </div>
           )}
         </main>
@@ -1504,7 +1729,7 @@ export default function App() {
         <span>{deck.slides.length} 页 · 第 {index + 1} 页</span>
         <span className="status-mid">{selectedIds.length > 1
           ? `已选 ${selectedIds.length} 个对象 · ${Math.round(selectionBbox?.w ?? 0)}×${Math.round(selectionBbox?.h ?? 0)}`
-          : selected ? `${selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格"} · ${Math.round(selected.w)}×${Math.round(selected.h)}` : "未选中对象"}</span>
+          : selected ? `${selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : selected.type === "chart" ? "图表" : "表格"} · ${Math.round(selected.w)}×${Math.round(selected.h)}` : "未选中对象"}</span>
         <span>{Math.round(zoom * 100)}% · .pptx 原生</span>
       </footer>
       {busy && <BusyOverlay busy={busy} />}
@@ -1524,5 +1749,4 @@ function BusyOverlay({ busy }: { busy: NonNullable<Busy> }) {
     </div>
   );
 }
-
 

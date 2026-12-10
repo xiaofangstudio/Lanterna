@@ -35,7 +35,10 @@ type DragState = {
   startY: number;
   active: SlideElement;
   origins: { id: string; origin: { x: number; y: number; w: number; h: number } }[];
+  group?: { box: { x: number; y: number; w: number; h: number }; members: { id: string; x: number; y: number; w: number; h: number }[] };
 };
+
+type RotateState = { centerX: number; centerY: number; startAngle: number; base: number; id: string };
 
 type Marquee = { startX: number; startY: number; curX: number; curY: number; active: boolean; additive: boolean };
 
@@ -46,6 +49,7 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
   const [guides, setGuides] = useState<Guide[]>([]);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const rotateRef = useRef<RotateState | null>(null);
   const marqueeRef = useRef<Marquee>({ startX: 0, startY: 0, curX: 0, curY: 0, active: false, additive: false });
   const [marquee, setMarquee] = useState<Marquee | null>(null);
   const frameRef = useRef<number | null>(null);
@@ -57,6 +61,8 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
   const selected = slide.elements.find((element) => element.id === activeId) ?? null;
   const editing = slide.elements.find((element) => element.id === editingId) ?? null;
   const selectedSet = new Set(selectedIds);
+  const groupIdsFor = (element: SlideElement): string[] =>
+    element.groupId ? slide.elements.filter((item) => item.groupId === element.groupId).map((item) => item.id) : [element.id];
 
   useEffect(() => {
     setCellRange(null);
@@ -100,6 +106,8 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     window.addEventListener("lanterna:image", redraw);
     return () => window.removeEventListener("lanterna:image", redraw);
   }, [slide, theme, deck, pageNumber, totalPages]);
+
+  // 动图交给叠在画布上的 <img> 播（drawImage 只会定格首帧），这里不再定时重绘
 
   useEffect(() => {
     if (editing) {
@@ -276,14 +284,15 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       }
     }
     if (hit) {
+      const hitIds = groupIdsFor(hit);
       let nextIds: string[];
       if (modifier) {
-        onToggle(hit.id);
-        nextIds = selectedSet.has(hit.id) ? selectedIds.filter((id) => id !== hit.id) : [...selectedIds, hit.id];
+        hitIds.forEach((id) => onToggle(id));
+        nextIds = hitIds.every((id) => selectedSet.has(id)) ? selectedIds.filter((id) => !hitIds.includes(id)) : [...new Set([...selectedIds, ...hitIds])];
       } else if (selectedSet.has(hit.id)) {
         nextIds = selectedIds;
       } else {
-        nextIds = [hit.id];
+        nextIds = hitIds;
         onSelect(nextIds);
       }
       flushElements();
@@ -321,7 +330,17 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       return;
     }
     const drag = dragRef.current;
-    if (!drag) return;
+    if (!drag) {
+      const rotate = rotateRef.current;
+      if (rotate) {
+        const { x, y } = point(event.clientX, event.clientY);
+        let angle = rotate.base + ((Math.atan2(y - rotate.centerY, x - rotate.centerX) - rotate.startAngle) * 180) / Math.PI;
+        if (event.shiftKey) angle = Math.round(angle / 15) * 15;
+        angle = Math.round(((angle + 180) % 360 + 360) % 360 - 180);
+        queueElements(slide.elements.map((item) => (item.id === rotate.id ? { ...item, rotation: angle } : item)));
+      }
+      return;
+    }
     const { x, y } = point(event.clientX, event.clientY);
     const dx = x - drag.startX;
     const dy = y - drag.startY;
@@ -347,7 +366,7 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       return;
     }
     setGuides((current) => (current.length ? [] : current));
-    const origin = drag.origins.find((item) => item.id === drag.active.id)?.origin ?? { x: drag.active.x, y: drag.active.y, w: drag.active.w, h: drag.active.h };
+    const origin = drag.group?.box ?? drag.origins.find((item) => item.id === drag.active.id)?.origin ?? { x: drag.active.x, y: drag.active.y, w: drag.active.w, h: drag.active.h };
     let nx = origin.x;
     let ny = origin.y;
     let nw = origin.w;
@@ -357,6 +376,24 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     if (drag.mode.includes("w")) { nw = Math.max(24, origin.w - dx); nx = origin.x + origin.w - nw; }
     if (drag.mode.includes("n")) { nh = Math.max(24, origin.h - dy); ny = origin.y + origin.h - nh; }
     const next = { ...drag.active, x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+    if (drag.group) {
+      const box = drag.group.box;
+      const sx = Math.max(0.05, nw / Math.max(1, box.w));
+      const sy = Math.max(0.05, nh / Math.max(1, box.h));
+      const members = new Map(drag.group.members.map((member) => [member.id, member]));
+      queueElements(slide.elements.map((item) => {
+        const member = members.get(item.id);
+        if (!member) return item;
+        return {
+          ...item,
+          x: Math.round(nx + (member.x - box.x) * sx),
+          y: Math.round(ny + (member.y - box.y) * sy),
+          w: Math.max(8, Math.round(member.w * sx)),
+          h: Math.max(8, Math.round(member.h * sy)),
+        };
+      }));
+      return;
+    }
     queueElements(slide.elements.map((item) => (item.id === drag.active.id ? next : item)));
   };
 
@@ -376,6 +413,7 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
       setMarquee(null);
     }
     dragRef.current = null;
+    rotateRef.current = null;
     cellDragRef.current = null;
     flushElements();
     setGuides([]);
@@ -386,7 +424,34 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
     event.stopPropagation();
     onBeforeChange();
     const { x, y } = point(event.clientX, event.clientY);
-    dragRef.current = { mode: handle, startX: x, startY: y, active: selected, origins: [{ id: selected.id, origin: { x: selected.x, y: selected.y, w: selected.w, h: selected.h } }] };
+    const members = selected.groupId ? slide.elements.filter((element) => element.groupId === selected.groupId) : [selected];
+    const box = {
+      x: Math.min(...members.map((element) => element.x)),
+      y: Math.min(...members.map((element) => element.y)),
+      w: Math.max(...members.map((element) => element.x + element.w)) - Math.min(...members.map((element) => element.x)),
+      h: Math.max(...members.map((element) => element.y + element.h)) - Math.min(...members.map((element) => element.y)),
+    };
+    dragRef.current = {
+      mode: handle, startX: x, startY: y, active: selected,
+      origins: members.map((element) => ({ id: element.id, origin: { x: element.x, y: element.y, w: element.w, h: element.h } })),
+      group: selected.groupId ? { box, members: members.map((element) => ({ id: element.id, x: element.x, y: element.y, w: element.w, h: element.h })) } : undefined,
+    };
+    (event.target as HTMLElement).setPointerCapture(event.pointerId);
+  };
+
+  const startRotate = (event: ReactPointerEvent) => {
+    if (!selected || selected.groupId) return;
+    event.stopPropagation();
+    onBeforeChange();
+    const { x, y } = point(event.clientX, event.clientY);
+    const centerX = selected.x + selected.w / 2;
+    const centerY = selected.y + selected.h / 2;
+    rotateRef.current = {
+      centerX, centerY,
+      startAngle: Math.atan2(y - centerY, x - centerX),
+      base: selected.rotation ?? 0,
+      id: selected.id,
+    };
     (event.target as HTMLElement).setPointerCapture(event.pointerId);
   };
 
@@ -490,6 +555,34 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
             if (hit && hit.type !== "image") onEdit(hit.id);
           }}
         />
+        {slide.elements
+          .filter((element) => element.type === "image" && (element.src ?? "").startsWith("data:image/gif"))
+          .map((element) => (
+            // 动图交给真 <img> 播：canvas 上的 drawImage 只会定格在第一帧
+            <img
+              key={`gif-${element.id}`}
+              className="canvas-gif-overlay"
+              src={element.src}
+              alt=""
+              draggable={false}
+              style={{
+                left: element.x * scale,
+                top: element.y * scale,
+                width: element.w * scale,
+                height: element.h * scale,
+                opacity: element.opacity === undefined ? 1 : Math.max(0, Math.min(1, element.opacity / 100)),
+                objectFit: element.fit === "cover" ? "cover" : "fill",
+                transform:
+                  [
+                    element.rotation ? `rotate(${element.rotation}deg)` : "",
+                    element.flipH ? "scaleX(-1)" : "",
+                    element.flipV ? "scaleY(-1)" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined,
+              }}
+            />
+          ))}
         {guides.map((guide, index) => (
           <div
             key={`${guide.axis}-${index}`}
@@ -514,6 +607,9 @@ export function CanvasStage({ deck, slide, pageNumber, totalPages, selectedIds, 
               transform: selected.rotation ? `rotate(${selected.rotation}deg)` : undefined,
             }}
           >
+            {!selected.groupId && (
+              <span className="rotate-handle" title="拖动旋转（Shift 吸附 15°）" onPointerDown={startRotate} />
+            )}
             {!selected.rotation && HANDLES.map((handle) => (
               <span key={handle} data-dir={handle} className="resize-handle" style={handleStyle(handle)} onPointerDown={(event) => startResize(handle, event)} />
             ))}

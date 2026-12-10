@@ -112,7 +112,7 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
   return (
     <aside className="inspector">
       <div className="inspector-head">
-        <span>{multi ? `已选 ${selectedIds.length} 个对象` : selected ? (selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : "表格") : "页面设置"}</span>
+        <span>{multi ? `已选 ${selectedIds.length} 个对象` : selected ? (selected.type === "text" ? "文字" : selected.type === "shape" ? "形状" : selected.type === "image" ? "图片" : selected.type === "chart" ? "图表" : "表格") : "页面设置"}</span>
         {(selected || multi) && <div className="head-actions"><button onClick={onDuplicate}>复制</button><button onClick={onDelete}>删除</button></div>}
       </div>
       <div className="inspector-body">
@@ -177,8 +177,8 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
               </label>
               <label className="field"><span>背景</span>
                 <div className="color-row">
-                  <input type="color" value={slide.background ?? "#ffffff"} onChange={(event) => onPatchSlide({ background: event.target.value }, false)} onBlur={() => onPatchSlide({}, true)} />
-                  <button className="ghost-mini" onClick={() => onPatchSlide({ background: undefined })}>跟随主题</button>
+                  <input type="color" value={slide.background ?? "#ffffff"} onChange={(event) => onPatchSlide({ background: event.target.value, backgroundGradient: undefined, backgroundImage: undefined }, false)} onBlur={() => onPatchSlide({}, true)} />
+                  <button className="ghost-mini" onClick={() => onPatchSlide({ background: undefined, backgroundGradient: undefined, backgroundImage: undefined })}>跟随主题</button>
                 </div>
               </label>
               <label className="field"><span>切换</span>
@@ -221,7 +221,7 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                   className="text-input"
                   rows={selected.type === "text" ? 4 : 2}
                   value={selected.text ?? ""}
-                  onChange={(event) => onPatchElement(selected.id, { text: event.target.value }, false)}
+                  onChange={(event) => onPatchElement(selected.id, { text: event.target.value, paragraphs: undefined }, false)}
                   onBlur={() => onPatchElement(selected.id, {}, true)}
                 />
                 {"fontSize" in selected && (
@@ -256,6 +256,44 @@ export function Inspector({ deck, slide, selected, selectedIds, selectionBbox, o
                 )}
               </section>
             )}
+            {selected.type === "chart" && (() => {
+              const spec = selected.chart ?? { kind: "column" as const, categories: [], series: [], showLegend: true, showValues: false };
+              const dataText = [["类别", ...spec.series.map((item) => item.name)].join(","), ...spec.categories.map((category, index) => [category, ...spec.series.map((item) => item.values[index] ?? 0)].join(","))].join("\n");
+              const kinds: { id: typeof spec.kind; label: string }[] = [
+                { id: "column", label: "柱" }, { id: "bar", label: "条" }, { id: "line", label: "折线" },
+                { id: "area", label: "面积" }, { id: "radar", label: "雷达" }, { id: "pie", label: "饼" }, { id: "doughnut", label: "环" },
+              ];
+              const applyData = (value: string) => {
+                const lines = value.split("\n").map((line) => line.split(/[,，\t]/).map((cell) => cell.trim())).filter((cells) => cells.length > 1);
+                if (!lines.length) return;
+                const header = lines[0];
+                const rows = lines.slice(1);
+                const categories = rows.map((cells) => cells[0] ?? "");
+                const series = header.slice(1).map((name, seriesIndex) => ({
+                  name: name || `系列 ${seriesIndex + 1}`,
+                  values: rows.map((cells) => Number(cells[seriesIndex + 1]) || 0),
+                }));
+                onPatchElement(selected.id, { chart: { ...spec, categories, series } }, true);
+              };
+              return (
+                <section className="inspector-section">
+                  <h4>图表</h4>
+                  <div className="shape-grid">
+                    {kinds.map((item) => (
+                      <button key={item.id} className={`shape-chip${spec.kind === item.id ? " active" : ""}`} onClick={() => onPatchElement(selected.id, { chart: { ...spec, kind: item.id } }, true)}>{item.label}</button>
+                    ))}
+                  </div>
+                  <label className="field"><span>数据（首行系列名，首列类别）</span>
+                    <textarea key={`${selected.id}-${spec.kind}`} className="text-input mono" rows={6} defaultValue={dataText} onBlur={(event) => applyData(event.target.value)} />
+                  </label>
+                  <div className="inline-row">
+                    <label className="check"><input type="checkbox" checked={spec.showLegend} onChange={(event) => onPatchElement(selected.id, { chart: { ...spec, showLegend: event.target.checked } }, true)} />图例</label>
+                    <label className="check"><input type="checkbox" checked={spec.showValues} onChange={(event) => onPatchElement(selected.id, { chart: { ...spec, showValues: event.target.checked } }, true)} />数值</label>
+                  </div>
+                  <p className="hint">图表以 PowerPoint 原生可编辑图表导出；饼/环图取第一系列。</p>
+                </section>
+              );
+            })()}
             {(selected.type === "shape" || selected.type === "table") && (
               <section className="inspector-section">
                 <h4>{selected.type === "shape" ? "形状" : "表格"}</h4>

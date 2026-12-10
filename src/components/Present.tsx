@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Deck, Slide } from "../lib/model";
@@ -31,6 +31,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const [paused, setPaused] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const [canvasBox, setCanvasBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const stepRef = useRef(0);
   const indexRef = useRef(start);
   const pausedRef = useRef(false);
@@ -41,6 +42,22 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const theme = themeOf(deck);
 
   useEffect(() => { indexRef.current = index; }, [index]);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const canvas = canvasRef.current;
+      const frame = wrapRef.current;
+      if (!canvas || !frame) return;
+      const c = canvas.getBoundingClientRect();
+      const f = frame.getBoundingClientRect();
+      setCanvasBox({ left: c.left - f.left, top: c.top - f.top, width: c.width, height: c.height });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    if (wrapRef.current) observer.observe(wrapRef.current);
+    window.addEventListener("resize", measure);
+    return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
+  }, [index, deck.width, deck.height]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -242,6 +259,8 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
     return () => window.removeEventListener("lanterna:image", redraw);
   }, []);
 
+  // 放映时也要让 GIF 动起来，否则原稿里的动图到我们这儿就成了静止图
+
   const totalNowMs = totalMs();
   const elapsed = Math.floor(totalNowMs / 1000);
   const pvElapsedMs = totalNowMs;
@@ -303,6 +322,65 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
           className={`present-canvas transition-${slide.transition}`}
           data-dir={slide.transitionDir ?? "right"}
         />
+        {phase === "run" && canvasBox && visibleElements(slide, step).filter((element) => element.video).map((element) => (
+          <video
+            key={`${slide.id}-${element.id}`}
+            className="present-video"
+            src={element.video}
+            poster={element.src}
+            controls
+            preload="metadata"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              left: canvasBox.left + (element.x / deck.width) * canvasBox.width,
+              top: canvasBox.top + (element.y / deck.height) * canvasBox.height,
+              width: (element.w / deck.width) * canvasBox.width,
+              height: (element.h / deck.height) * canvasBox.height,
+            }}
+          />
+        ))}
+        {phase === "run" && canvasBox && visibleElements(slide, step).filter((element) => element.audio).map((element) => (
+          <audio
+            key={`${slide.id}-${element.id}-audio`}
+            className="present-audio"
+            src={element.audio}
+            controls
+            preload="metadata"
+            onClick={(event) => event.stopPropagation()}
+            style={{
+              left: canvasBox.left + (element.x / deck.width) * canvasBox.width,
+              top: canvasBox.top + ((element.y + element.h) / deck.height) * canvasBox.height + 4,
+              width: Math.max(180, (element.w / deck.width) * canvasBox.width),
+            }}
+          />
+        ))}
+        {phase === "run" && canvasBox && visibleElements(slide, step)
+          .filter((element) => element.type === "image" && (element.src ?? "").startsWith("data:image/gif"))
+          .map((element) => (
+            <img
+              key={`${slide.id}-${element.id}-gif`}
+              className="present-gif"
+              src={element.src}
+              alt=""
+              onClick={(event) => event.stopPropagation()}
+              style={{
+                left: canvasBox.left + (element.x / deck.width) * canvasBox.width,
+                top: canvasBox.top + (element.y / deck.height) * canvasBox.height,
+                width: (element.w / deck.width) * canvasBox.width,
+                height: (element.h / deck.height) * canvasBox.height,
+                opacity: element.opacity === undefined ? 1 : Math.max(0, Math.min(1, element.opacity / 100)),
+                objectFit: element.fit === "cover" ? "cover" : "fill",
+                transform:
+                  [
+                    element.rotation ? `rotate(${element.rotation}deg)` : "",
+                    element.flipH ? "scaleX(-1)" : "",
+                    element.flipV ? "scaleY(-1)" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined,
+              }}
+            />
+          ))}
       </div>
       {phase === "black" && <div className="blank black" />}
       {phase === "white" && <div className="blank white" />}
