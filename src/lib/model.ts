@@ -91,6 +91,10 @@ export type SlideElement = {
   borderWidth?: number;
   fit?: ImageFit;
   rows?: string[][];
+  /** 单元格底色，和 rows 同形；null 表示透明 */
+  cellFills?: (string | null)[][];
+  /** 表格线：原稿里几乎都是统一黑色 0.5pt，统一存一份即可 */
+  tableBorder?: { color: string; width: number };
   colWidths?: number[];
   merges?: TableMerge[];
   chart?: ChartSpec;

@@ -299,10 +299,15 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
             const merge = merges.find((item) => item.row === rowIndex && item.col === col);
             const spanRows = merge ? Math.min(merge.rows, rows.length - rowIndex) : 1;
             const spanCols = merge ? Math.min(merge.cols, cols - col) : 1;
+            const cellFill = element.cellFills?.[rowIndex]?.[col];
             cells.push({
               text: row[col] ?? "",
               options: {
-                fill: element.fill === "transparent" ? { color: "FFFFFF", transparency: 100 } : { color: rowIndex === 0 ? color(element.fill ?? "soft", deck, "F5F1EC") : color("panel", deck, "FFFFFF") },
+                fill: cellFill
+                  ? { color: cellFill.replace(/^#/, ""), transparency: 0 }
+                  : element.fill === "transparent"
+                    ? { color: "FFFFFF", transparency: 100 }
+                    : { color: rowIndex === 0 ? color(element.fill ?? "soft", deck, "F5F1EC") : color("panel", deck, "FFFFFF") },
                 color: color(element.color ?? "text", deck, "2A1E14"),
                 align: "center",
                 bold: (element.fontWeight ?? 500) >= 600,
@@ -316,7 +321,9 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
         target.addTable(tableRows, {
           ...box, fontFace: element.fontFace ?? theme.font, fontSize: element.fontSize ? element.fontSize * PT : 12,
           colW: ratios.map((value) => (box.w * Math.max(0.01, value)) / totalRatio),
-          border: { type: "solid", color: "66605A", pt: 0.75 },
+          border: element.tableBorder
+            ? { type: "solid", color: element.tableBorder.color.replace(/^#/, ""), pt: element.tableBorder.width }
+            : { type: "solid", color: "66605A", pt: 0.75 },
         });
       }
     }
@@ -974,9 +981,11 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
   const cols = Math.max(1, grid.length);
   const trs = kids(tbl, "tr");
   const rows: string[][] = [];
+  const fills: (string | null)[][] = [];
   const merges: NonNullable<SlideElement["merges"]> = [];
   trs.forEach((tr, rowIndex) => {
     const cells: string[] = [];
+    const cellFills: (string | null)[] = [];
     let colIndex = 0;
     for (const tc of kids(tr, "tc")) {
       const span = Math.max(1, numAttr(tc, "gridSpan", 1));
@@ -986,13 +995,26 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
       const vMerge = tc.getAttribute("vMerge") === "1";
       if (!hMerge && !vMerge) {
         cells[colIndex] = text;
+        // 单元格底色：tcPr/solidFill，导出的 truth 里表格第一行和数值列都有底色
+        const tcPr = kid(tc, "tcPr");
+        const fillHexValue = tcPr && !kid(tcPr, "noFill") ? fillHex(solidOf(tcPr), ctx.scheme) : undefined;
+        if (fillHexValue) cellFills[colIndex] = fillHexValue;
         if (span > 1 || rowSpan > 1) merges.push({ row: rowIndex, col: colIndex, rows: rowSpan, cols: span });
       }
       colIndex += span;
     }
     rows.push(Array.from({ length: cols }, (_, index) => cells[index] ?? ""));
+    fills.push(Array.from({ length: cols }, (_, index) => cellFills[index] ?? null));
   });
   if (!rows.length) return null;
+  // 表格线：取第一个带线的 tcPr，原稿里基本是统一的黑色 0.5pt
+  const firstTcPr = trs.length ? kid(kids(trs[0], "tc")[0], "tcPr") : undefined;
+  const borderLine = firstTcPr ? kid(firstTcPr, "lnT") ?? kid(firstTcPr, "lnL") ?? kid(firstTcPr, "lnB") : undefined;
+  const borderWidthEmu = borderLine ? numAttr(borderLine, "w", 0) : 0;
+  const tableBorder =
+    borderLine && borderWidthEmu > 0 && !kid(borderLine, "noFill")
+      ? { color: fillHex(solidOf(borderLine), ctx.scheme) ?? "#000000", width: Math.max(0.25, borderWidthEmu / 12700) }
+      : undefined;
   const box = applyGroup(xfrm, group);
   const firstSize = descendants(tbl, "rPr").map((run) => numAttr(run, "sz", 0)).find((size) => size > 0);
   const firstFont = descendants(tbl, "rPr").flatMap((run) => [kid(run, "ea"), kid(run, "latin")]).find(Boolean)?.getAttribute("typeface") ?? undefined;
@@ -1001,7 +1023,8 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
     x: box.x * ctx.scale, y: box.y * ctx.scale, w: Math.max(2, box.w * ctx.scale), h: Math.max(2, box.h * ctx.scale),
     fontSize: firstSize ? Math.round(firstSize / 75) : undefined,
     fontFace: firstFont, fontWeight: 700, align: "center", fill: "transparent",
-    rows, colWidths: grid.length ? grid : undefined, merges: merges.length ? merges : undefined,
+    rows, cellFills: fills.some((row) => row.some(Boolean)) ? fills : undefined, tableBorder,
+    colWidths: grid.length ? grid : undefined, merges: merges.length ? merges : undefined,
   };
 };
 

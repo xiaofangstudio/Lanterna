@@ -433,7 +433,11 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
       const cw = colW.slice(col, col + spanCols).reduce((sum, value) => sum + value, 0);
       const y = element.y + row * rh;
       const ch = rh * spanRows;
-      if (row === 0 && element.fill === undefined) {
+      const cellFill = element.cellFills?.[row]?.[col];
+      if (cellFill) {
+        ctx.fillStyle = cellFill;
+        ctx.fillRect(x, y, cw, ch);
+      } else if (row === 0 && element.fill === undefined) {
         ctx.fillStyle = theme.panel;
         ctx.fillRect(x, y, cw, ch);
         ctx.save();
@@ -448,8 +452,9 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
         ctx.fillStyle = row === 0 ? resolveColor(element.fill ?? "soft", theme) : theme.panel;
         ctx.fillRect(x, y, cw, ch);
       }
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = resolveColor("text", theme);
+      ctx.globalAlpha = element.tableBorder ? 1 : 0.55;
+      ctx.strokeStyle = element.tableBorder?.color ?? resolveColor("text", theme);
+      ctx.lineWidth = element.tableBorder ? Math.max(0.6, element.tableBorder.width * (96 / 72)) : 1;
       ctx.strokeRect(x, y, cw, ch);
       ctx.globalAlpha = 1;
       ctx.fillStyle = row === 0 ? resolveColor(element.color ?? "text", theme) : resolveColor(element.color ?? "text", theme);
