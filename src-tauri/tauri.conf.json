@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Lanterna",
-  "version": "1.28.1",
+  "version": "1.31.5",
   "identifier": "com.fangstudio.lanterna",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -31,6 +31,8 @@
     "resources": { "../LICENSE": "LICENSE" }
   }
 }
+
+
 
 
 

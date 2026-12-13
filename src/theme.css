@@ -377,9 +377,10 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 @keyframes toastIn { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 /* ---------- present ---------- */
-.present-stage { position: fixed; inset: 0; background: #0a0a0b; display: flex; align-items: center; justify-content: center; z-index: 500; overflow: hidden; cursor: none; }
+.present-stage { position: fixed; inset: 0; background: #0a0a0b; display: flex; align-items: center; justify-content: center; z-index: 500; overflow: hidden; }
 .present-stage.phase-black, .present-stage.phase-white { cursor: default; }
 .present-stage.laser-on { cursor: crosshair; }
+.present-stage.cursor-hidden:not(.laser-on) { cursor: none; }
 .laser-dot {
   position: fixed; width: 16px; height: 16px; border-radius: 50%;
   transform: translate(-50%, -50%); pointer-events: none; z-index: 90;
@@ -400,7 +401,7 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 .present-video-play:hover { background: rgba(20, 16, 12, 0.8); transform: translate(-50%, -50%) scale(1.05); }
 .present-gif { position: absolute; z-index: 4; pointer-events: none; user-select: none; }
 .present-audio { position: absolute; z-index: 5; height: 32px; max-width: 340px; }
-.present-canvas { display: block; box-shadow: 0 30px 120px rgba(0,0,0,.55); }
+.present-canvas { display: block; }
 .present-canvas.transition-fade { animation: presFade .32s ease both; }
 .present-canvas.transition-none { animation: none; }
 .present-canvas.transition-push[data-dir="up"] { animation: presPushUp .4s cubic-bezier(.2,.8,.2,1) both; }
@@ -683,3 +684,4 @@ input:focus, textarea:focus, select:focus { border-color: #e9a077; box-shadow: 0
 .shape-chip.active { border-color: var(--accent); color: var(--accent); background: #fff7ef; font-weight: 600; }
 .inline-row { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
 .check { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: #5c4e41; }
+

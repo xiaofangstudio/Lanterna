@@ -1118,7 +1118,7 @@ export default function App() {
 
   useEffect(() => {
     (window as unknown as { __lanterna: unknown }).__lanterna = {
-      version: "1.27.0",
+      version: "1.31.5",
       getState: () => ({
         screen, path, dirty, index, selectedId, selectedIds, selectionBbox: selectionBbox ?? null,
         alignBaseline, presenting: !!present, findOpen,

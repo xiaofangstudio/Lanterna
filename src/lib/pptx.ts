@@ -1,10 +1,10 @@
 import PptxGenJS from "pptxgenjs";
 import JSZip from "jszip";
-import type { Deck, Slide, SlideElement, TextParagraph, TextRun, TransitionDirection, TransitionKind } from "./model";
+import type { Deck, Slide, SlideElement, ShapeKind, TextParagraph, TextRun, TransitionDirection, TransitionKind } from "./model";
 import { freshDeck, layoutSlide, themeOf, uid } from "./model";
 import { resolveColor } from "./render";
 
-const PT = 0.75;
+const PT = 1;
 
 const DIR_TO_OOXML: Record<TransitionDirection, string> = { up: "u", down: "d", left: "l", right: "r" };
 const DIR_FROM_OOXML: Record<string, TransitionDirection> = { u: "up", d: "down", l: "left", r: "right" };
@@ -19,8 +19,22 @@ const transitionXmlFor = (slide: Slide): string => {
   return "";
 };
 
-const parseTransition = (xml: string): { kind: TransitionKind; dir?: TransitionDirection; advanceSec?: number } => {
-  const match = xml.match(/<p:transition[^>]*>/);
+/** 自动播放的视频在 p:timing 里是 cMediaNode + cond delay="0"，或主序列里的 playFrom 动作；点击播放是 delay="indefinite"。 */
+const autoplaySpidsOf = (xml: string): Set<string> => {
+  const ids = new Set<string>();
+  for (const match of xml.matchAll(/<p:cMediaNode[\s\S]*?<\/p:cMediaNode>/g)) {
+    const auto = /<p:cond[^>]*delay="\d+"/.test(match[0]);
+    const spid = match[0].match(/<p:spTgt[^>]*spid="(\d+)"/)?.[1];
+    if (auto && spid) ids.add(spid);
+  }
+  for (const match of xml.matchAll(/<p:cmd[^>]*cmd="playFrom[\s\S]*?<\/p:cmd>/g)) {
+    const spid = match[0].match(/<p:spTgt[^>]*spid="(\d+)"/)?.[1];
+    if (spid) ids.add(spid);
+  }
+  return ids;
+};
+
+const parseTransition = (xml: string): { kind: TransitionKind; dir?: TransitionDirection; advanceSec?: number } => {  const match = xml.match(/<p:transition[^>]*>/);
   if (!match) return { kind: "none" };
   const advMatch = match[0].match(/advTm="(\d+)"/);
   const advanceSec = advMatch ? Math.round(Number(advMatch[1]) / 1000) : undefined;
@@ -204,10 +218,12 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
           line: noLine ? { color: "FFFFFF", transparency: 100, width: 0 } : { color: color(element.stroke!, deck, "CCCCCC"), width: Math.max(0.5, (element.strokeWidth ?? 0) * PT) },
         });
         if (element.text) {
-          target.addText(richText(element) ?? element.text, {
+          const narrowVertical = element.text.length >= 4 && !element.text.includes("\n")
+            && element.w < (element.fontSize ?? 24) * 2.5 && element.h > (element.fontSize ?? 24) * 3.5;
+          target.addText(narrowVertical ? Array.from(element.text).join("\n") : richText(element) ?? element.text, {
             ...box, ...rotate, margin: 0, fontSize: (element.fontSize ?? 24) * PT, color: color(element.color ?? "text", deck),
-            bold: (element.fontWeight ?? 400) >= 600, fontFace: element.fontFace ?? theme.font, valign: element.valign ?? "middle", align: element.align ?? "left",
-            ...textDecor(element), fit: "shrink", lineSpacingMultiple: element.lineHeight ?? 1.18,
+            bold: (element.fontWeight ?? 400) >= 600, fontFace: element.fontFace ?? theme.font, valign: narrowVertical ? "top" : element.valign ?? "middle", align: element.align ?? "left",
+            ...textDecor(element), fit: "none", lineSpacingMultiple: narrowVertical ? 1 : element.lineHeight ?? 1.18,
             outline: element.textStroke ? { color: color(element.textStroke, deck, "4472C4"), size: Math.max(0.5, (element.textStrokeWidth ?? 1) * PT) } : undefined,
             shadow: element.shadow ? { type: "outer", color: "000000", opacity: 0.35, blur: 4, offset: 2, angle: 90 } : undefined,
           });
@@ -217,7 +233,7 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
           ...box, ...rotate, margin: 0, fontSize: (element.fontSize ?? 28) * PT,
           color: color(element.color ?? "text", deck), bold: (element.fontWeight ?? 400) >= 600,
           fontFace: element.fontFace ?? theme.font, align: element.align ?? "left", valign: element.valign ?? "top",
-          ...textDecor(element), lineSpacingMultiple: element.lineHeight ?? 1.18, fit: "shrink", breakLine: false,
+          ...textDecor(element), lineSpacingMultiple: element.lineHeight ?? 1.18, fit: "none", breakLine: false,
           outline: element.textStroke ? { color: color(element.textStroke, deck, "4472C4"), size: Math.max(0.5, (element.textStrokeWidth ?? 1) * PT) } : undefined,
           shadow: element.shadow ? { type: "outer", color: "000000", opacity: 0.35, blur: 4, offset: 2, angle: 90 } : undefined,
         });
@@ -308,7 +324,7 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
                   : element.fill === "transparent"
                     ? { color: "FFFFFF", transparency: 100 }
                     : { color: rowIndex === 0 ? color(element.fill ?? "soft", deck, "F5F1EC") : color("panel", deck, "FFFFFF") },
-                color: color(element.color ?? "text", deck, "2A1E14"),
+                color: element.cellColors?.[rowIndex]?.[col] ?? color(element.color ?? "text", deck, "2A1E14"),
                 align: "center",
                 bold: (element.fontWeight ?? 500) >= 600,
                 ...(spanRows > 1 ? { rowspan: spanRows } : {}),
@@ -321,6 +337,14 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
         target.addTable(tableRows, {
           ...box, fontFace: element.fontFace ?? theme.font, fontSize: element.fontSize ? element.fontSize * PT : 12,
           colW: ratios.map((value) => (box.w * Math.max(0.01, value)) / totalRatio),
+          ...(element.rowHeights && element.rowHeights.length === rows.length
+            ? {
+                rowH: (() => {
+                  const sum = element.rowHeights.reduce((total, value) => total + Math.max(1, value), 0);
+                  return element.rowHeights.map((value) => (box.h * Math.max(1, value)) / sum);
+                })(),
+              }
+            : {}),
           border: element.tableBorder
             ? { type: "solid", color: element.tableBorder.color.replace(/^#/, ""), pt: element.tableBorder.width }
             : { type: "solid", color: "66605A", pt: 0.75 },
@@ -385,6 +409,29 @@ export async function deckToPptx(deck: Deck): Promise<Uint8Array> {
         ? block.replace("<a:highlight>", "<a:effectLst/><a:highlight>")
         : block,
     );
+    zip.file(path, next);
+  }
+  // pptxgenjs 只写 <a:latin>，PowerPoint 会把中文丢给主题字体；补一条 <a:ea> 保持同一套字。
+  // 另外：带数字/西文的 run 按 PowerPoint 的习惯把 latin 交回 Arial，否则小数点会被中文字体撑开。
+  for (const slideIndex of deck.slides.keys()) {
+    const path = `ppt/slides/slide${slideIndex + 1}.xml`;
+    const xml = await zip.file(path)?.async("string");
+    if (!xml || !xml.includes("<a:latin")) continue;
+    const next = xml.replace(/(<a:rPr\b[^>]*>[\s\S]*?<\/a:rPr>)(<a:t>([\s\S]*?)<\/a:t>)/g, (_all, block: string, textTag: string, text: string) => {
+      const original = block.match(/<a:latin typeface="([^"]*)"/)?.[1];
+      let nextBlock = block;
+      if (/[A-Za-z0-9]/.test(text)) {
+        nextBlock = nextBlock.replace(/(<a:latin typeface=")[^"]*(")/, "$1Arial$2");
+      }
+      if (original) {
+        if (!nextBlock.includes("<a:ea ")) {
+          nextBlock = nextBlock.replace(/(<a:latin typeface="[^"]*")([^>]*)\/>/, `$1$2/><a:ea typeface="${original}"/>`);
+        } else {
+          nextBlock = nextBlock.replace(/(<a:ea typeface=")[^"]*(")/, `$1${original}$2`);
+        }
+      }
+      return nextBlock + textTag;
+    });
     zip.file(path, next);
   }
   // 先做媒体去重（pptxgenjs 会为同一张图写出多份），拿到 hash→路径 的映射，
@@ -658,12 +705,15 @@ type ImportedText = {
   bullet?: boolean;
   color?: string;
   fontFace?: string;
+  fontFaceLatin?: string;
   textStroke?: string;
   textStrokeWidth?: number;
   shadow?: "soft" | "strong";
   align?: "left" | "center" | "right";
   valign?: "top" | "middle" | "bottom";
   lineHeight?: number;
+  vertical?: boolean;
+  insets?: { l: number; t: number; r: number; b: number };
 };
 
 const descendants = (node: Element, name: string): Element[] =>
@@ -683,8 +733,15 @@ const readTextBody = (txBody: Element | undefined, scheme: Record<string, string
   const sizeRaw = rPr ? numAttr(rPr, "sz", 0) : 0;
   const pAlign = pPr?.getAttribute("algn");
   const anchor = bodyPr?.getAttribute("anchor");
+  const insetPx = (name: string, fallback: number) => {
+    const raw = bodyPr?.getAttribute(name);
+    const value = raw ? Number(raw) : NaN;
+    return Number.isFinite(value) ? value / 9525 : fallback;
+  };
+  const insets = { l: insetPx("lIns", 9.6), t: insetPx("tIns", 4.8), r: insetPx("rIns", 9.6), b: insetPx("bIns", 4.8) };
   const mapFont = (face: string | undefined) => face?.startsWith("+mj") ? scheme.fontMajor : face?.startsWith("+mn") ? scheme.fontMinor : face;
   const fontFace = rPr ? mapFont(kid(rPr, "ea")?.getAttribute("typeface") ?? kid(rPr, "latin")?.getAttribute("typeface") ?? undefined) : undefined;
+  const latinFace = rPr ? mapFont(kid(rPr, "latin")?.getAttribute("typeface") ?? undefined) : undefined;
   const textLine = rPr ? kid(rPr, "ln") : undefined;
   const textLineNoFill = Boolean(kid(textLine, "noFill"));
   const lineSpacing = kid(pPr, "lnSpc");
@@ -703,6 +760,7 @@ const readTextBody = (txBody: Element | undefined, scheme: Record<string, string
       if (!runText) return [];
       const runPr = kid(run, "rPr");
       const runFont = runPr ? mapFont(kid(runPr, "ea")?.getAttribute("typeface") ?? kid(runPr, "latin")?.getAttribute("typeface") ?? undefined) : undefined;
+      const runLatin = runPr ? mapFont(kid(runPr, "latin")?.getAttribute("typeface") ?? undefined) : undefined;
       const runSize = numAttr(runPr, "sz", 0);
       return [{
         text: runText,
@@ -710,8 +768,9 @@ const readTextBody = (txBody: Element | undefined, scheme: Record<string, string
         bold: runPr?.getAttribute("b") === "1" || undefined,
         italic: runPr?.getAttribute("i") === "1" || undefined,
         underline: (runPr?.getAttribute("u") ?? "none") !== "none" || undefined,
-        fontSize: runSize > 0 ? Math.round(runSize / 75) : undefined,
+        fontSize: runSize > 0 ? Math.round(runSize / 100) : undefined,
         fontFace: runFont,
+        fontFaceLatin: runLatin && runLatin !== runFont ? runLatin : undefined,
         highlight: fillHex(kid(runPr, "highlight"), scheme),
       }];
     });
@@ -722,24 +781,24 @@ const readTextBody = (txBody: Element | undefined, scheme: Record<string, string
       lineHeight: paraPct > 0
         ? paraPct
         : paraPts > 0
-          ? paraPts / (Math.max(1, ...runs.map((run) => run.fontSize ?? (sizeRaw / 75))) * 0.75)
+          ? paraPts / Math.max(1, ...runs.map((run) => run.fontSize ?? (sizeRaw / 100)))
           : undefined,
       spaceBefore: numAttr(kid(kid(paraPr, "spcBef"), "spcPts"), "val") > 0
-        ? (numAttr(kid(kid(paraPr, "spcBef"), "spcPts"), "val") / 100) * 4 / 3
+        ? (numAttr(kid(kid(paraPr, "spcBef"), "spcPts"), "val") / 100) 
         : numAttr(kid(kid(paraPr, "spcBef"), "spcPct"), "val") > 0
-          ? (numAttr(kid(kid(paraPr, "spcBef"), "spcPct"), "val") / 100000) * Math.max(1, ...runs.map((run) => run.fontSize ?? sizeRaw / 75))
+          ? (numAttr(kid(kid(paraPr, "spcBef"), "spcPct"), "val") / 100000) * Math.max(1, ...runs.map((run) => run.fontSize ?? sizeRaw / 100))
           : undefined,
       spaceAfter: numAttr(kid(kid(paraPr, "spcAft"), "spcPts"), "val") > 0
-        ? (numAttr(kid(kid(paraPr, "spcAft"), "spcPts"), "val") / 100) * 4 / 3
+        ? (numAttr(kid(kid(paraPr, "spcAft"), "spcPts"), "val") / 100) 
         : numAttr(kid(kid(paraPr, "spcAft"), "spcPct"), "val") > 0
-          ? (numAttr(kid(kid(paraPr, "spcAft"), "spcPct"), "val") / 100000) * Math.max(1, ...runs.map((run) => run.fontSize ?? sizeRaw / 75))
+          ? (numAttr(kid(kid(paraPr, "spcAft"), "spcPct"), "val") / 100000) * Math.max(1, ...runs.map((run) => run.fontSize ?? sizeRaw / 100))
           : undefined,
     };
   }).filter((paragraph) => paragraph.runs.length > 0);
   return {
     text,
     paragraphs: rich.length ? rich : undefined,
-    fontSize: sizeRaw > 0 ? Math.round(sizeRaw / 75) : undefined,
+    fontSize: sizeRaw > 0 ? Math.round(sizeRaw / 100) : undefined,
     fontWeight: rPr?.getAttribute("b") === "1" ? 700 : undefined,
     italic: rPr?.getAttribute("i") === "1" || undefined,
     underline: (rPr?.getAttribute("u") ?? "none") !== "none" || undefined,
@@ -747,12 +806,15 @@ const readTextBody = (txBody: Element | undefined, scheme: Record<string, string
     bullet: Boolean(kid(pPr, "buChar") || kid(pPr, "buAutoNum")) || undefined,
     color: fillHex(solidOf(rPr), scheme),
     fontFace,
+    fontFaceLatin: latinFace && latinFace !== fontFace ? latinFace : undefined,
     textStroke: textLineNoFill ? undefined : fillHex(solidOf(textLine), scheme) ?? (textLine ? "#000000" : undefined),
-    textStrokeWidth: textLineNoFill ? undefined : textLine ? Math.max(0, numAttr(textLine, "w") / 12700 / 0.75) || 1 : undefined,
+    textStrokeWidth: textLineNoFill ? undefined : textLine ? Math.max(0, numAttr(textLine, "w") / 12700) || 1 : undefined,
     shadow: rPr && descendants(kid(rPr, "effectLst") ?? rPr, "outerShdw").length ? "soft" : undefined,
     align: pAlign === "ctr" ? "center" : pAlign === "r" ? "right" : pAlign === "l" ? "left" : undefined,
     valign: anchor === "ctr" ? "middle" : anchor === "b" ? "bottom" : "top",
     lineHeight,
+    vertical: ["eaVert", "vert", "mongolianVert"].includes(bodyPr?.getAttribute("vert") ?? "") || undefined,
+    insets,
   };
 };
 
@@ -816,6 +878,8 @@ type SlideContext = {
   slideW: number;
   slideH: number;
   warnings: string[];
+  /** 原稿里 p:timing 标记为自动播放的图形 id（p:cMediaNode → spTgt spid） */
+  autoplaySpids?: Set<string>;
   counters: { text: number; shape: number; image: number; table: number; chart: number; group: number; skipped: number };
 };
 
@@ -874,7 +938,15 @@ const parseShapeWith = (sp: Element, frame: Xfrm, ph: Element | undefined, group
   const isTextBox = cnv?.getAttribute("txBox") === "1" || Boolean(ph);
   const prst = kid(spPr, "prstGeom")?.getAttribute("prst") ?? undefined;
   const box = applyGroup(frame, group);
-  const geometry = { x: box.x * ctx.scale, y: box.y * ctx.scale, w: Math.max(2, box.w * ctx.scale), h: Math.max(2, box.h * ctx.scale) };
+  let geometry = { x: box.x * ctx.scale, y: box.y * ctx.scale, w: Math.max(2, box.w * ctx.scale), h: Math.max(2, box.h * ctx.scale) };
+  // 竖排文字（eaVert）：把文本框横过来再旋转 90°，画布与导出的 PPT 都能得到从上到下的竖排效果。
+  let verticalRotate = false;
+  if (text?.vertical) {
+    const cx = geometry.x + geometry.w / 2;
+    const cy = geometry.y + geometry.h / 2;
+    geometry = { x: cx - geometry.h / 2, y: cy - geometry.w / 2, w: geometry.h, h: geometry.w };
+    verticalRotate = true;
+  }
 
   if (isTextBox || (!prst && text)) {
     if (!text) return null;
@@ -882,9 +954,10 @@ const parseShapeWith = (sp: Element, frame: Xfrm, ph: Element | undefined, group
       id: uid("text"), type: "text", ...geometry,
       text: text.text, paragraphs: text.paragraphs, fontSize: text.fontSize, fontWeight: text.fontWeight,
       italic: text.italic, underline: text.underline, strike: text.strike, bullet: text.bullet,
-      color: text.color ?? ctx.scheme.tx1, fontFace: text.fontFace,
+      color: text.color ?? ctx.scheme.tx1, fontFace: text.fontFace, fontFaceLatin: text.fontFaceLatin,
       textStroke: text.textStroke, textStrokeWidth: text.textStrokeWidth, shadow: text.shadow,
-      align: text.align, valign: text.valign, lineHeight: text.lineHeight,
+      align: text.align, valign: text.valign, lineHeight: text.lineHeight, insets: text.insets,
+      ...(verticalRotate ? { rotation: 90 } : {}),
     };
   }
 
@@ -908,7 +981,8 @@ const parseShapeWith = (sp: Element, frame: Xfrm, ph: Element | undefined, group
     italic: text?.italic, underline: text?.underline, strike: text?.strike,
     color: text?.color ?? ctx.scheme.tx1, fontFace: text?.fontFace,
     textStroke: text?.textStroke, textStrokeWidth: text?.textStrokeWidth, shadow: text?.shadow,
-    align: text?.align, valign: text?.valign,
+    align: text?.align, valign: text?.valign, insets: text?.insets,
+    ...(verticalRotate ? { rotation: 90 } : {}),
   };
 };
 
@@ -940,6 +1014,8 @@ const parsePicture = async (pic: Element, group: GroupXfrm, ctx: SlideContext): 
   const video = videoFile && videoType
     ? `data:${videoType};base64,${bytesToBase64(await videoFile.async("uint8array"))}`
     : undefined;
+  const shapeId = descendants(pic, "cNvPr")[0]?.getAttribute("id") ?? "";
+  const autoplay = Boolean(video && shapeId && ctx.autoplaySpids?.has(shapeId));
   if (videoRef && !video) {
     ctx.warnings.push(`视频 ${videoPath?.split("/").pop() ?? ""} 格式暂不支持播放，已保留封面`);
   }
@@ -966,6 +1042,7 @@ const parsePicture = async (pic: Element, group: GroupXfrm, ctx: SlideContext): 
     id: uid("img"), type: "image",
     x: box.x * ctx.scale, y: box.y * ctx.scale, w: Math.max(2, box.w * ctx.scale), h: Math.max(2, box.h * ctx.scale),
     src, fit: "stretch", video, audio,
+    autoplay: autoplay || undefined,
     flipH: xfrm?.getAttribute("flipH") === "1" || undefined,
     flipV: xfrm?.getAttribute("flipV") === "1" || undefined,
     crop: l + t + r + b > 0 ? { x: l, y: t, w: Math.max(0.01, 1 - l - r), h: Math.max(0.01, 1 - t - b) } : undefined,
@@ -980,12 +1057,16 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
   const grid = tblGrid ? kids(tblGrid, "gridCol").map((col) => numAttr(col, "w", 1)) : [];
   const cols = Math.max(1, grid.length);
   const trs = kids(tbl, "tr");
+  const rawRowHeights = trs.map((tr) => numAttr(tr, "h", 0));
+  const rowHeights = rawRowHeights.some((value) => value > 0) ? rawRowHeights : undefined;
   const rows: string[][] = [];
   const fills: (string | null)[][] = [];
+  const colors: (string | null)[][] = [];
   const merges: NonNullable<SlideElement["merges"]> = [];
   trs.forEach((tr, rowIndex) => {
     const cells: string[] = [];
     const cellFills: (string | null)[] = [];
+    const cellColors: (string | null)[] = [];
     let colIndex = 0;
     for (const tc of kids(tr, "tc")) {
       const span = Math.max(1, numAttr(tc, "gridSpan", 1));
@@ -999,12 +1080,16 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
         const tcPr = kid(tc, "tcPr");
         const fillHexValue = tcPr && !kid(tcPr, "noFill") ? fillHex(solidOf(tcPr), ctx.scheme) : undefined;
         if (fillHexValue) cellFills[colIndex] = fillHexValue;
+        const firstRun = descendants(tc, "r")[0];
+        const runColor = firstRun ? fillHex(solidOf(kid(firstRun, "rPr")), ctx.scheme) : undefined;
+        if (runColor) cellColors[colIndex] = runColor;
         if (span > 1 || rowSpan > 1) merges.push({ row: rowIndex, col: colIndex, rows: rowSpan, cols: span });
       }
       colIndex += span;
     }
     rows.push(Array.from({ length: cols }, (_, index) => cells[index] ?? ""));
     fills.push(Array.from({ length: cols }, (_, index) => cellFills[index] ?? null));
+    colors.push(Array.from({ length: cols }, (_, index) => cellColors[index] ?? null));
   });
   if (!rows.length) return null;
   // 表格线：取第一个带线的 tcPr，原稿里基本是统一的黑色 0.5pt
@@ -1021,9 +1106,10 @@ const parseTable = (frame: Element, group: GroupXfrm, ctx: SlideContext): SlideE
   return {
     id: uid("table"), type: "table",
     x: box.x * ctx.scale, y: box.y * ctx.scale, w: Math.max(2, box.w * ctx.scale), h: Math.max(2, box.h * ctx.scale),
-    fontSize: firstSize ? Math.round(firstSize / 75) : undefined,
+    fontSize: firstSize ? Math.round(firstSize / 100) : undefined,
     fontFace: firstFont, fontWeight: 700, align: "center", fill: "transparent",
-    rows, cellFills: fills.some((row) => row.some(Boolean)) ? fills : undefined, tableBorder,
+    rows, rowHeights, cellFills: fills.some((row) => row.some(Boolean)) ? fills : undefined, tableBorder,
+    cellColors: colors.some((row) => row.some(Boolean)) ? colors : undefined,
     colWidths: grid.length ? grid : undefined, merges: merges.length ? merges : undefined,
   };
 };
@@ -1077,6 +1163,110 @@ const parseChart = async (frame: Element, group: GroupXfrm, ctx: SlideContext): 
       showValues: descendants(root, "dLbls").some((labels) => kid(labels, "showVal")?.getAttribute("val") === "1"),
     },
   };
+};
+
+/** 从 a:solidFill / a:ln 里取颜色：优先 srgbClr，其次主题色 schemeClr。 */
+const schemeColor = (node: Element | null | undefined, scheme: Record<string, string>): string | undefined => {
+  if (!node) return undefined;
+  const srgb = descendants(node, "srgbClr")[0]?.getAttribute("val");
+  if (srgb) return `#${srgb.replace(/^#/, "")}`;
+  const key = descendants(node, "schemeClr")[0]?.getAttribute("val");
+  if (key && scheme[key]) return scheme[key];
+  return undefined;
+};
+
+const parseSmartArt = async (frame: Element, group: GroupXfrm, ctx: SlideContext): Promise<SlideElement[]> => {
+  const relIds = kid(kid(kid(frame, "graphic"), "graphicData"), "relIds");
+  const relId = relIds?.getAttribute("r:dm") ?? relIds?.getAttribute("dm");
+  const target = relId ? ctx.rels.get(relId) : undefined;
+  const xfrm = parseXfrm(frame);
+  if (!target || !xfrm) return [];
+  const dataPath = resolveMediaPath(target);
+  const doc = new DOMParser().parseFromString(await ctx.zip.file(dataPath)?.async("string") ?? "", "application/xml");
+  const texts = descendants(doc.documentElement, "t")
+    .map((node) => node.textContent?.trim() ?? "")
+    .filter((value, index, all) => Boolean(value) && all.indexOf(value) === index);
+  const box = applyGroup(xfrm, group);
+  const w = Math.max(2, box.w * ctx.scale);
+  const h = Math.max(2, box.h * ctx.scale);
+
+  // SmartArt 的排版结果在 diagrams/drawingN.xml 里：形状位置、填充、描边、文字都已经是最终坐标。
+  // 优先按这份“已排版好的图”还原；读不到时才退化成一段纯文字。
+  const drawingPath = dataPath.replace(/data(\d+)\.xml$/, "drawing$1.xml");
+  const drawingXml = drawingPath === dataPath ? "" : await ctx.zip.file(drawingPath)?.async("string") ?? "";
+  const shapes: SlideElement[] = [];
+  if (drawingXml) {
+    const drawing = new DOMParser().parseFromString(drawingXml, "application/xml");
+    const sx = w / Math.max(1, xfrm.w);
+    const sy = h / Math.max(1, xfrm.h);
+    const picks = descendants(drawing.documentElement, "sp");
+    for (const sp of picks) {
+      const spPr = kid(sp, "spPr");
+      const at = parseXfrm(spPr);
+      if (!at) continue;
+      const geometry = kid(spPr, "prstGeom")?.getAttribute("prst") ?? "rect";
+      const fillNode = kid(spPr, "solidFill");
+      const fill = fillNode ? schemeColor(fillNode, ctx.scheme) : undefined;
+      const ln = kid(spPr, "ln");
+      const stroke = ln ? schemeColor(kid(ln, "solidFill"), ctx.scheme) : undefined;
+      const strokeWidth = ln ? numAttr(ln, "w") / 12700 : undefined;
+      const txBody = kid(sp, "txBody");
+      const imported = txBody ? readTextBody(txBody, ctx.scheme) : null;
+      const shapeW = Math.max(2, at.w * sx);
+      const shapeH = Math.max(2, at.h * sy);
+      const artText = imported?.text?.trim() ?? "";
+      let artSize = imported?.fontSize ?? 28;
+      if (artText) {
+        // SmartArt 的 sz 是“设计字号”，PowerPoint 会按形状自动缩放。这里按可用宽高反推一个能放下的字号。
+        const insetX = imported?.insets ? imported.insets.l + imported.insets.r : 30;
+        const insetY = imported?.insets ? imported.insets.t + imported.insets.b : 30;
+        const units = Array.from(artText).reduce((sum, ch) => sum + (/[\u0000-\u00ff]/.test(ch) ? 0.56 : 1), 0);
+        const availW = Math.max(8, shapeW - insetX);
+        const availH = Math.max(8, shapeH - insetY);
+        if (units * artSize > availW) artSize = (availW / units) * 0.68;
+        const lines = Math.max(1, Math.ceil((units * artSize) / availW));
+        if (lines * artSize * 1.25 > availH) artSize = availH / (lines * 1.25);
+        artSize = Math.max(10, Math.floor(artSize * 0.9));
+      }
+      const shape = (geometry === "roundRect" ? "roundRect" : geometry === "ellipse" ? "ellipse" : "rect") as ShapeKind;
+      shapes.push({
+        id: uid("art"), type: "shape",
+        x: box.x * ctx.scale + at.x * sx,
+        y: box.y * ctx.scale + at.y * sy,
+        w: shapeW,
+        h: shapeH,
+        shape,
+        fill: fill ?? ctx.scheme.accent1,
+        stroke: stroke ?? "transparent",
+        strokeWidth,
+        text: imported?.text,
+        paragraphs: imported?.paragraphs?.map((paragraph) => ({
+          ...paragraph,
+          runs: paragraph.runs.map((run) => ({ ...run, fontSize: artSize })),
+        })),
+        fontSize: artSize,
+        fontWeight: imported?.fontWeight,
+        color: imported?.color ?? ctx.scheme.lt1,
+        align: imported?.align ?? "center",
+        valign: imported?.valign ?? "middle",
+        insets: imported?.insets,
+        lineHeight: imported?.lineHeight,
+      });
+    }
+  }
+  if (shapes.length) return shapes;
+  if (!texts.length) return [];
+  const size = Math.max(10, Math.min(28, Math.floor(h / Math.max(2, texts.length) / 1.7)));
+  return [{
+    id: uid("text"), type: "text",
+    x: box.x * ctx.scale, y: box.y * ctx.scale, w, h,
+    text: texts.join("\n"),
+    paragraphs: texts.map((value) => ({ runs: [{ text: value, fontSize: size }] })),
+    fontSize: size,
+    color: ctx.scheme.tx1,
+    align: "center",
+    valign: "middle",
+  }];
 };
 
 const parseGroup = async (groupEl: Element, parent: GroupXfrm, ctx: SlideContext): Promise<SlideElement[]> => {
@@ -1145,8 +1335,15 @@ const parseElements = async (root: Element, group: GroupXfrm, ctx: SlideContext)
         ctx.counters.table += 1;
         result.push(table);
       } else {
-        ctx.counters.skipped += 1;
-        ctx.warnings.push("跳过智能图形：当前版本按占位忽略");
+        const art = await parseSmartArt(node, group, ctx);
+        if (art.length) {
+          ctx.counters.shape += art.length;
+          ctx.warnings.push(`智能图形按 drawing 还原 ${art.length} 个形状（组合与旋转动画不保留）`);
+          result.push(...art);
+        } else {
+          ctx.counters.skipped += 1;
+          ctx.warnings.push("跳过智能图形：当前版本按占位忽略");
+        }
       }
     } else if (node.localName === "grpSp") {
       result.push(...await parseGroup(node, group, ctx));
@@ -1278,6 +1475,7 @@ export async function pptxToDeck(bytes: Uint8Array, fallbackTitle = "导入演�
       zip, rels: await relsForSlide(zip, name), scheme,
       scale, slideW: baseDeck.width, slideH: baseDeck.height,
       warnings, counters,
+      autoplaySpids: autoplaySpidsOf(xml),
     };
     const tree = Array.from(doc.getElementsByTagName("*")).find((node) => node.localName === "spTree");
     const layoutName = await relTarget(zip, name, "/slideLayout");

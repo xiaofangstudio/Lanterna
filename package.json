@@ -1,7 +1,7 @@
 {
   "name": "lanterna",
   "private": true,
-  "version": "1.28.1",
+  "version": "1.31.5",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -30,6 +30,8 @@
     "vite": "^5.4.11"
   }
 }
+
+
 
 
 

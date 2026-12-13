@@ -58,12 +58,39 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return lines;
 }
 
+/** 把一段文字按“西文/数字”和“中日韩”切开，两半用各自的字体排版 */
+function splitByScript(text: string): { text: string; latin: boolean }[] {
+  const out: { text: string; latin: boolean }[] = [];
+  let current = "";
+  let currentLatin: boolean | null = null;
+  for (const char of text) {
+    const latin = char.charCodeAt(0) < 128;
+    if (currentLatin === null || latin === currentLatin) {
+      current += char;
+      currentLatin = latin;
+    } else {
+      out.push({ text: current, latin: currentLatin });
+      current = char;
+      currentLatin = latin;
+    }
+  }
+  if (current) out.push({ text: current, latin: currentLatin === true });
+  return out;
+}
+
+function faceFor(run: TextRun, element: SlideElement, theme: Theme, latin: boolean): string {
+  if (latin && run.fontFaceLatin) return run.fontFaceLatin;
+  if (latin && element.fontFaceLatin && !run.fontFace) return element.fontFaceLatin;
+  return run.fontFace || element.fontFace || theme.font;
+}
+
 function drawRichText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: Theme): boolean {
   const paragraphs = element.paragraphs;
   if (!paragraphs?.length) return false;
   const baseSize = element.fontSize ?? 28;
   const weight = element.fontWeight ?? 400;
-  const maxWidth = Math.max(20, element.w - 8);
+  const insets = element.insets ?? { l: 4, t: 4, r: 4, b: 4 };
+  const maxWidth = Math.max(20, element.w - insets.l - insets.r);
   type VisualLine = { runs: TextRun[]; size: number; lineHeight: number; align?: "left" | "center" | "right"; bullet?: string; indent?: number; before?: number };
   const visual: VisualLine[] = [];
   for (const paragraph of paragraphs) {
@@ -88,19 +115,37 @@ function drawRichText(ctx: CanvasRenderingContext2D, element: SlideElement, them
       const tokens = run.text.match(/[A-Za-z0-9]+(?:[.,:/%-][A-Za-z0-9]+)*|\s+|./gu) ?? [];
       for (const token of tokens) {
         const runSize = run.fontSize ?? baseSize;
-        ctx.font = `${(run.italic ?? element.italic) ? "italic " : ""}${run.bold ? 700 : weight} ${runSize}px ${run.fontFace || element.fontFace || theme.font}`;
-        const tokenWidth = ctx.measureText(token).width;
+        const weightOf = run.bold ? 700 : weight;
+        const styleOf = (run.italic ?? element.italic) ? "italic " : "";
+        const tokenWidth = splitByScript(token).reduce((sum, piece) => {
+          ctx.font = `${styleOf}${weightOf} ${runSize}px ${faceFor(run, element, theme, piece.latin)}`;
+          return sum + ctx.measureText(piece.text).width;
+        }, 0);
         if (lineWidth > 0 && lineWidth + tokenWidth > maxWidth) flush();
         if (tokenWidth > maxWidth && token.length > 1) {
-          for (const char of token) {
-            ctx.font = `${(run.italic ?? element.italic) ? "italic " : ""}${run.bold ? 700 : weight} ${runSize}px ${run.fontFace || element.fontFace || theme.font}`;
-            const charWidth = ctx.measureText(char).width;
-            if (lineWidth > 0 && lineWidth + charWidth > maxWidth) flush();
-            line.push({ ...run, text: char });
-            lineWidth += charWidth;
+          for (const piece of splitByScript(token)) {
+            const face = faceFor(run, element, theme, piece.latin);
+            ctx.font = `${styleOf}${weightOf} ${runSize}px ${face}`;
+            const pieceWidth = ctx.measureText(piece.text).width;
+            if (pieceWidth <= maxWidth) {
+              if (lineWidth > 0 && lineWidth + pieceWidth > maxWidth) flush();
+              line.push({ ...run, text: piece.text, fontFace: face });
+              lineWidth += pieceWidth;
+              continue;
+            }
+            for (const char of piece.text) {
+              ctx.font = `${styleOf}${weightOf} ${runSize}px ${face}`;
+              const charWidth = ctx.measureText(char).width;
+              if (lineWidth > 0 && lineWidth + charWidth > maxWidth) flush();
+              line.push({ ...run, text: char, fontFace: face });
+              lineWidth += charWidth;
+            }
           }
         } else {
-          line.push({ ...run, text: token });
+          for (const piece of splitByScript(token)) {
+            const face = faceFor(run, element, theme, piece.latin);
+            line.push({ ...run, text: piece.text, fontFace: face });
+          }
           lineWidth += tokenWidth;
         }
       }
@@ -109,9 +154,9 @@ function drawRichText(ctx: CanvasRenderingContext2D, element: SlideElement, them
   }
   if (!visual.length) return false;
   const total = visual.reduce((sum, line) => sum + line.lineHeight + (line.before ?? 0), 0);
-  let cursor = element.y + 4;
+  let cursor = element.y + insets.t;
   if (element.valign === "middle") cursor = element.y + (element.h - total) / 2;
-  if (element.valign === "bottom") cursor = element.y + element.h - total;
+  if (element.valign === "bottom") cursor = element.y + element.h - insets.b - total;
   for (const line of visual) {
     cursor += line.before ?? 0;
     const baseline = cursor + line.size * 0.92;
@@ -123,9 +168,9 @@ function drawRichText(ctx: CanvasRenderingContext2D, element: SlideElement, them
     const lineWidth = widths.reduce((sum, width) => sum + width, 0);
     const align = line.align ?? element.align;
     const bulletOffset = line.indent ?? 0;
-    let x = element.x + 4;
+    let x = element.x + insets.l;
     if (align === "center") x = element.x + element.w / 2 - (lineWidth + bulletOffset) / 2;
-    if (align === "right") x = element.x + element.w - 4 - lineWidth - bulletOffset;
+    if (align === "right") x = element.x + element.w - insets.r - lineWidth - bulletOffset;
     if (line.bullet) {
       ctx.font = `${weight} ${line.size}px ${element.fontFace || theme.font}`;
       ctx.textAlign = "left";
@@ -184,13 +229,21 @@ function drawText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: T
   if (!text) return;
   const size = element.fontSize ?? 28;
   const weight = element.fontWeight ?? 400;
-  const lineHeight = size * (element.lineHeight ?? 1.32);
+  let lineHeight = size * (element.lineHeight ?? 1.32);
+  const insets = element.insets ?? { l: 4, t: 4, r: 4, b: 4 };
+  // 中文竖排：PowerPoint 里常见“窄框 + 大字号”把每字挤成一行，这里按字竖排还原。
+  const narrowVertical = !element.paragraphs && text.length >= 4 && !text.includes("\n")
+    && element.w < size * 2.5 && element.h > size * 3.5;
   ctx.font = `${element.italic ? "italic " : ""}${weight} ${size}px ${element.fontFace || theme.font}`;
   ctx.fillStyle = resolveColor(element.color, theme);
   ctx.textBaseline = "alphabetic";
   const bullet = Boolean(element.bullet);
   const bulletGap = bullet ? size * 0.95 : 0;
   const lines: string[] = [];
+  if (narrowVertical) {
+    lines.push(...Array.from(text));
+    lineHeight = Math.min(size * 1.2, Math.max(size * 0.9, (element.h - insets.t - insets.b) / lines.length));
+  } else
   for (const paragraph of text.split("\n")) {
     const wrapped = wrapText(ctx, paragraph || " ", Math.max(20, element.w - 8 - bulletGap));
     if (!wrapped.length) {
@@ -204,13 +257,13 @@ function drawText(ctx: CanvasRenderingContext2D, element: SlideElement, theme: T
     });
   }
   const total = lines.length * lineHeight;
-  let y = element.y + size;
+  let y = element.y + insets.t + size;
   if (element.valign === "middle") y = element.y + (element.h - total) / 2 + size;
-  if (element.valign === "bottom") y = element.y + element.h - total + size;
+  if (element.valign === "bottom") y = element.y + element.h - insets.b - total + size;
   for (const line of lines) {
-    let x = element.x + 4;
+    let x = element.x + insets.l;
     if (element.align === "center") x = element.x + element.w / 2;
-    if (element.align === "right") x = element.x + element.w - 4;
+    if (element.align === "right") x = element.x + element.w - insets.r;
     ctx.textAlign = element.align === "center" ? "center" : element.align === "right" ? "right" : "left";
     const shadow = element.shadow === "strong" ? { blur: 12, offset: 4, alpha: 0.4 } : element.shadow === "soft" ? { blur: 6, offset: 2, alpha: 0.3 } : null;
     ctx.save();
@@ -398,6 +451,16 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
   const count = Math.max(1, rows.length);
   const cols = Math.max(1, ...rows.map((row) => row.length));
   const rh = element.h / count;
+  const rawHeights = element.rowHeights && element.rowHeights.length === count ? element.rowHeights : null;
+  const rowH = rawHeights
+    ? (() => {
+        const sum = rawHeights.reduce((total, value) => total + Math.max(1, value), 0);
+        return rawHeights.map((value) => (element.h * Math.max(1, value)) / sum);
+      })()
+    : Array.from({ length: count }, () => rh);
+  const rowY: number[] = [];
+  let yCursor = element.y;
+  rowH.forEach((value) => { rowY.push(yCursor); yCursor += value; });
   const ratios = element.colWidths && element.colWidths.length === cols ? element.colWidths : Array.from({ length: cols }, () => 1);
   const totalRatio = ratios.reduce((sum, value) => sum + Math.max(0.01, value), 0);
   const colX: number[] = [];
@@ -431,8 +494,8 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
       const spanCols = merge ? Math.min(merge.cols, cols - col) : 1;
       const x = colX[col];
       const cw = colW.slice(col, col + spanCols).reduce((sum, value) => sum + value, 0);
-      const y = element.y + row * rh;
-      const ch = rh * spanRows;
+      const y = rowY[row];
+      const ch = rowH.slice(row, row + spanRows).reduce((sum, value) => sum + value, 0);
       const cellFill = element.cellFills?.[row]?.[col];
       if (cellFill) {
         ctx.fillStyle = cellFill;
@@ -457,7 +520,8 @@ function drawTable(ctx: CanvasRenderingContext2D, element: SlideElement, theme: 
       ctx.lineWidth = element.tableBorder ? Math.max(0.6, element.tableBorder.width * (96 / 72)) : 1;
       ctx.strokeRect(x, y, cw, ch);
       ctx.globalAlpha = 1;
-      ctx.fillStyle = row === 0 ? resolveColor(element.color ?? "text", theme) : resolveColor(element.color ?? "text", theme);
+      const cellColor = element.cellColors?.[row]?.[col];
+      ctx.fillStyle = cellColor ?? (row === 0 ? resolveColor(element.color ?? "text", theme) : resolveColor(element.color ?? "text", theme));
       ctx.textAlign = element.align ?? "center";
       ctx.textBaseline = "middle";
       const value = rows[row]?.[col] ?? "";

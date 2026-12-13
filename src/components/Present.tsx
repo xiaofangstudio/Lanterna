@@ -23,9 +23,15 @@ function animatedCount(slide: Slide): number {
 }
 
 /** 放映里的视频层：带一个大播放键，点一下就播，播起来按钮自己消失。 */
-function VideoLayer({ src, poster, style }: { src: string; poster?: string; style: CSSProperties }) {
+function VideoLayer({ src, poster, style, autoplay = false }: { src: string; poster?: string; style: CSSProperties; autoplay?: boolean }) {
   const [playing, setPlaying] = useState(false);
   const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    if (!autoplay) return;
+    const video = ref.current;
+    if (!video) return;
+    video.play().catch(() => undefined);
+  }, [autoplay, src]);
   return (
     <div className="present-video-wrap" style={style} onClick={(event) => event.stopPropagation()}>
       <video
@@ -65,11 +71,13 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const [laser, setLaser] = useState(false);
   const [dot, setDot] = useState<{ x: number; y: number } | null>(null);
   const [paused, setPaused] = useState(false);
+  const [cursorHidden, setCursorHidden] = useState(false);
+  const [barColor, setBarColor] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [canvasBox, setCanvasBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
-  const [fitMode, setFitMode] = useState<"cover" | "contain">(() =>
-    (typeof localStorage !== "undefined" && localStorage.getItem("lanterna.presentFit") === "contain" ? "contain" : "cover"),
+  const [fitMode, setFitMode] = useState<"cover" | "contain" | "stretch">(() =>
+    (typeof localStorage !== "undefined" && ["cover","stretch"].includes(localStorage.getItem("lanterna.presentFit") || "") ? (localStorage.getItem("lanterna.presentFit") as "cover" | "stretch") : "contain"),
   );
   const stepRef = useRef(0);
   const indexRef = useRef(start);
@@ -81,6 +89,19 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const theme = themeOf(deck);
 
   useEffect(() => { indexRef.current = index; }, [index]);
+
+  // 鼠标停 2.5 秒就把箭头藏起来，一动就回来（否则点视频控件时看不到光标）
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setCursorHidden(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setCursorHidden(true), 2500);
+    };
+    window.addEventListener("mousemove", wake);
+    wake();
+    return () => { window.removeEventListener("mousemove", wake); window.clearTimeout(timer); };
+  }, []);
 
   // 放映要占满真块屏：先把窗口切全屏（WebView 自带的 requestFullscreen 在 WebView2 里经常被拒），退出时还原
   useEffect(() => {
@@ -269,7 +290,22 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
       showSlideNumber: deck.showSlideNumber,
       footer: deck.footer,
     });
-  }, [slide, step, anim, theme, now, deck.width, deck.height, deck.slides.length, deck.showSlideNumber, deck.footer, index]);
+    // 适应模式：拿这一页四边几像素的平均色去填外面的留白，投影上不会出现一条突兀的边
+    if (fitMode === "contain" && !slide.backgroundGradient && !slide.backgroundImage) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const strips: [number, number, number, number][] = [[0, 0, w, 3], [0, h - 3, w, 3], [0, 0, 3, h], [w - 3, 0, 3, h]];
+      let r = 0; let g = 0; let b = 0; let n = 0;
+      for (const [sx, sy, sw, sh] of strips) {
+        const data = ctx.getImageData(sx, sy, sw, sh).data;
+        for (let i = 0; i < data.length; i += 4) { r += data[i]; g += data[i + 1]; b += data[i + 2]; n += 1; }
+      }
+      if (n) {
+        const next = "rgb(" + Math.round(r / n) + ", " + Math.round(g / n) + ", " + Math.round(b / n) + ")";
+        setBarColor((prev) => (prev === next ? prev : next));
+      }
+    }
+  }, [slide, step, anim, theme, now, deck.width, deck.height, deck.slides.length, deck.showSlideNumber, deck.footer, index, fitMode]);
 
   useEffect(() => {
     const fit = () => {
@@ -277,6 +313,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
       const canvas = canvasRef.current;
       if (!wrap || !canvas) return;
       // 铺满：按屏幕较宽的一边放大，宁可裁掉一点边；适应：整页都露出来，两边留黑
+      if (fitMode === "stretch") { canvas.style.width = `${wrap.clientWidth}px`; canvas.style.height = `${wrap.clientHeight}px`; return; }
       const ratio = fitMode === "cover"
         ? Math.max(wrap.clientWidth / deck.width, wrap.clientHeight / deck.height)
         : Math.min(wrap.clientWidth / deck.width, wrap.clientHeight / deck.height);
@@ -295,7 +332,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
 
   const cycleFit = () => {
     setFitMode((mode) => {
-      const next = mode === "cover" ? "contain" : "cover";
+      const next = mode === "contain" ? "cover" : mode === "cover" ? "stretch" : "contain";
       try { localStorage.setItem("lanterna.presentFit", next); } catch { /* 忽略 */ }
       return next;
     });
@@ -371,11 +408,22 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
     return () => { alive = false; window.clearInterval(timer); };
   }, [deck, index, step, phase, slide, presenterLabel, elapsed, paused, pvElapsedMs]);
 
+  // 适应模式下，把幻灯片外的留白画成这一页自己的底（纯色/渐变/底图），投影出去就是一整屏
+  const gradient = slide.backgroundGradient;
+  const stageBackdrop: CSSProperties | undefined = fitMode !== "contain" ? undefined
+    : gradient
+      ? { background: `linear-gradient(${gradient.angle}deg, ${gradient.stops.map((stop) => `${stop.color} ${stop.pos}%`).join(", ")})` }
+      : slide.backgroundImage
+        ? { backgroundImage: `url(${slide.backgroundImage})`, backgroundSize: "cover", backgroundPosition: "center" }
+        : { background: barColor || slide.background || theme.bg };
+
   return (
     <div
-      className={`present-stage phase-${phase}${laser ? " laser-on" : ""}`}
+      className={`present-stage phase-${phase}${laser ? " laser-on" : ""}${cursorHidden ? " cursor-hidden" : ""}`}
       data-step={step}
       data-steps={totalStep}
+      data-fit={fitMode}
+      style={stageBackdrop}
       onClick={() => {
         if (!laser) advance();
       }}
@@ -400,6 +448,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
             key={`${slide.id}-${element.id}`}
             src={element.video as string}
             poster={element.src}
+            autoplay={element.autoplay}
             style={{
               left: canvasBox.left + (element.x / deck.width) * canvasBox.width,
               top: canvasBox.top + (element.y / deck.height) * canvasBox.height,
@@ -466,7 +515,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
         </button>
         <button onClick={onShowPresenter}>讲者窗口</button>
         <button onClick={togglePause}>{paused ? "继续" : "暂停"}</button>
-        <button onClick={cycleFit}>{fitMode === "cover" ? "铺满" : "适应"} <kbd>F</kbd></button>
+        <button onClick={cycleFit}>{fitMode === "cover" ? "铺满" : fitMode === "stretch" ? "拉伸" : "适应"} <kbd>F</kbd></button>
         <button onClick={() => setPhase(phase === "black" ? "run" : "black")}>黑屏</button>
         <button onClick={() => setPhase(phase === "white" ? "run" : "white")}>白屏</button>
         <button onClick={closeAll}>退出</button>

@@ -38,6 +38,8 @@ export type TextRun = {
   underline?: boolean;
   fontSize?: number;
   fontFace?: string;
+  /** 西文/数字单独用的字体（原稿 a:latin），不填就跟 fontFace 走 */
+  fontFaceLatin?: string;
   highlight?: string;
 };
 
@@ -68,10 +70,14 @@ export type SlideElement = {
   lineHeight?: number;
   color?: string;
   fontFace?: string;
+  /** 西文/数字的默认字体（原稿 a:latin） */
+  fontFaceLatin?: string;
   textStroke?: string;
   textStrokeWidth?: number;
   align?: "left" | "center" | "right";
   valign?: "top" | "middle" | "bottom";
+  /** 原稿 bodyPr 的四边内边距（px），缺省按 OOXML 默认值 */
+  insets?: { l: number; t: number; r: number; b: number };
   fill?: string;
   fillGradient?: { angle: number; stops: { pos: number; color: string }[] };
   stroke?: string;
@@ -79,6 +85,8 @@ export type SlideElement = {
   shape?: ShapeKind;
   src?: string;
   video?: string;
+  /** 原稿 p:timing 里视频是自动播放（进入本页即播），不是点击才播 */
+  autoplay?: boolean;
   audio?: string;
   naturalW?: number;
   naturalH?: number;
@@ -91,8 +99,11 @@ export type SlideElement = {
   borderWidth?: number;
   fit?: ImageFit;
   rows?: string[][];
+  /** 原稿每行高度（相对值，按总和缩放到表格高度）；缺省均分 */
+  rowHeights?: number[];
   /** 单元格底色，和 rows 同形；null 表示透明 */
   cellFills?: (string | null)[][];
+  cellColors?: (string | null)[][];
   /** 表格线：原稿里几乎都是统一黑色 0.5pt，统一存一份即可 */
   tableBorder?: { color: string; width: number };
   colWidths?: number[];
