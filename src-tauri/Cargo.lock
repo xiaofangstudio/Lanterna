@@ -1895,7 +1895,7 @@ dependencies = [
 
 [[package]]
 name = "lanterna"
-version = "1.27.4"
+version = "1.28.0"
 dependencies = [
  "arboard",
  "base64 0.22.1",

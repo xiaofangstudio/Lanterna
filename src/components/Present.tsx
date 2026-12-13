@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Deck, Slide } from "../lib/model";
 import { themeOf } from "../lib/model";
 import { drawSlide, orderedAnimated } from "../lib/render";
@@ -20,6 +22,40 @@ function animatedCount(slide: Slide): number {
   return slide.elements.filter((element) => element.animation).length;
 }
 
+/** 放映里的视频层：带一个大播放键，点一下就播，播起来按钮自己消失。 */
+function VideoLayer({ src, poster, style }: { src: string; poster?: string; style: CSSProperties }) {
+  const [playing, setPlaying] = useState(false);
+  const ref = useRef<HTMLVideoElement>(null);
+  return (
+    <div className="present-video-wrap" style={style} onClick={(event) => event.stopPropagation()}>
+      <video
+        ref={ref}
+        className="present-video"
+        src={src}
+        poster={poster}
+        controls
+        preload="metadata"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+        onEnded={() => setPlaying(false)}
+      />
+      {!playing && (
+        <button
+          className="present-video-play"
+          title="播放"
+          onClick={() => {
+            const video = ref.current;
+            if (!video) return;
+            video.play().catch(() => undefined);
+          }}
+        >
+          ▶
+        </button>
+      )}
+    </div>
+  );
+}
+
 export function Present({ deck, start, presenterLabel, rehearse = false, onClose, onShowPresenter }: Props) {
   const [index, setIndex] = useState(start);
   const [step, setStep] = useState(animatedCount(deck.slides[start]) ? 0 : 0);
@@ -32,6 +68,9 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [canvasBox, setCanvasBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  const [fitMode, setFitMode] = useState<"cover" | "contain">(() =>
+    (typeof localStorage !== "undefined" && localStorage.getItem("lanterna.presentFit") === "contain" ? "contain" : "cover"),
+  );
   const stepRef = useRef(0);
   const indexRef = useRef(start);
   const pausedRef = useRef(false);
@@ -42,6 +81,22 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const theme = themeOf(deck);
 
   useEffect(() => { indexRef.current = index; }, [index]);
+
+  // 放映要占满真块屏：先把窗口切全屏（WebView 自带的 requestFullscreen 在 WebView2 里经常被拒），退出时还原
+  useEffect(() => {
+    let restore = false;
+    const win = getCurrentWindow();
+    win.isFullscreen().then((on) => {
+      restore = !on;
+      return win.setFullscreen(true);
+    }).catch(() => {
+      document.documentElement.requestFullscreen?.().catch(() => undefined);
+    });
+    return () => {
+      if (restore) void win.setFullscreen(false).catch(() => undefined);
+      document.exitFullscreen?.().catch(() => undefined);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     const measure = () => {
@@ -55,9 +110,10 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
     measure();
     const observer = new ResizeObserver(measure);
     if (wrapRef.current) observer.observe(wrapRef.current);
+    if (canvasRef.current) observer.observe(canvasRef.current);
     window.addEventListener("resize", measure);
     return () => { observer.disconnect(); window.removeEventListener("resize", measure); };
-  }, [index, deck.width, deck.height]);
+  }, [index, deck.width, deck.height, fitMode]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -172,6 +228,8 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
         } else {
           closeAll();
         }
+      } else if (event.key === "f" || event.key === "F") {
+        cycleFit();
       } else if (event.key === "b" || event.key === "B") {
         setPhase(phase === "black" ? "run" : "black");
       } else if (event.key === "w" || event.key === "W") {
@@ -218,15 +276,30 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
       const wrap = wrapRef.current;
       const canvas = canvasRef.current;
       if (!wrap || !canvas) return;
-      const ratio = Math.min(wrap.clientWidth / deck.width, wrap.clientHeight / deck.height);
+      // 铺满：按屏幕较宽的一边放大，宁可裁掉一点边；适应：整页都露出来，两边留黑
+      const ratio = fitMode === "cover"
+        ? Math.max(wrap.clientWidth / deck.width, wrap.clientHeight / deck.height)
+        : Math.min(wrap.clientWidth / deck.width, wrap.clientHeight / deck.height);
       canvas.style.width = `${deck.width * ratio}px`;
       canvas.style.height = `${deck.height * ratio}px`;
     };
     fit();
     const observer = new ResizeObserver(fit);
     if (wrapRef.current) observer.observe(wrapRef.current);
-    return () => observer.disconnect();
-  }, [deck.width, deck.height]);
+    document.addEventListener("fullscreenchange", fit);
+    return () => {
+      observer.disconnect();
+      document.removeEventListener("fullscreenchange", fit);
+    };
+  }, [deck.width, deck.height, fitMode]);
+
+  const cycleFit = () => {
+    setFitMode((mode) => {
+      const next = mode === "cover" ? "contain" : "cover";
+      try { localStorage.setItem("lanterna.presentFit", next); } catch { /* 忽略 */ }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!slide) return;
@@ -323,14 +396,10 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
           data-dir={slide.transitionDir ?? "right"}
         />
         {phase === "run" && canvasBox && visibleElements(slide, step).filter((element) => element.video).map((element) => (
-          <video
+          <VideoLayer
             key={`${slide.id}-${element.id}`}
-            className="present-video"
-            src={element.video}
+            src={element.video as string}
             poster={element.src}
-            controls
-            preload="metadata"
-            onClick={(event) => event.stopPropagation()}
             style={{
               left: canvasBox.left + (element.x / deck.width) * canvasBox.width,
               top: canvasBox.top + (element.y / deck.height) * canvasBox.height,
@@ -397,6 +466,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
         </button>
         <button onClick={onShowPresenter}>讲者窗口</button>
         <button onClick={togglePause}>{paused ? "继续" : "暂停"}</button>
+        <button onClick={cycleFit}>{fitMode === "cover" ? "铺满" : "适应"} <kbd>F</kbd></button>
         <button onClick={() => setPhase(phase === "black" ? "run" : "black")}>黑屏</button>
         <button onClick={() => setPhase(phase === "white" ? "run" : "white")}>白屏</button>
         <button onClick={closeAll}>退出</button>

@@ -3,5 +3,5 @@
   "identifier": "default",
   "description": "Lanterna 主窗口与讲者视图权限",
   "windows": ["main", "presenter", "presenter-*"],
-  "permissions": ["core:default", "core:webview:allow-create-webview-window", "core:window:allow-show", "core:window:allow-close", "core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit-to", "dialog:default"]
+  "permissions": ["core:default", "core:webview:allow-create-webview-window", "core:window:allow-show", "core:window:allow-close", "core:window:allow-set-fullscreen", "core:window:allow-is-fullscreen", "core:window:allow-available-monitors", "core:event:allow-listen", "core:event:allow-unlisten", "core:event:allow-emit-to", "dialog:default"]
 }

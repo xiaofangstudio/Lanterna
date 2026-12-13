@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+import { availableMonitors } from "@tauri-apps/api/window";
 import { invoke } from "@tauri-apps/api/core";
 import { CanvasStage } from "./components/CanvasStage";
 import { CropDialog } from "./components/CropDialog";
@@ -1051,6 +1052,9 @@ export default function App() {
       }
       presenterSeq.current += 1;
       const label = `presenter-${presenterSeq.current}`;
+      const monitors = await availableMonitors().catch(() => []);
+      // 有第二块屏就放到第二块屏去，别压在投出去的画面上
+      const second = monitors.length > 1 ? monitors[monitors.length - 1] : null;
       const window = new WebviewWindow(label, {
         url: "presenter.html",
         title: "Lanterna · 讲者视图",
@@ -1058,7 +1062,9 @@ export default function App() {
         height: 720,
         minWidth: 760,
         minHeight: 560,
-        center: true,
+        center: !second,
+        x: second ? second.position.x + 40 : undefined,
+        y: second ? second.position.y + 40 : undefined,
       });
       presenterWindowRef.current = window;
       setPresenterLabel(label);
@@ -1078,10 +1084,12 @@ export default function App() {
     }
   };
 
-  const startPresent = (start: number, rehearse = false) => {
+  const startPresent = async (start: number, rehearse = false, forcePresenter = false) => {
     setPresent({ start, rehearse });
-    openPresenterView();
-    document.documentElement.requestFullscreen?.().catch(() => undefined);
+    // 单屏时别自作主张弹讲者窗口，它会盖在放映画面上
+    if (forcePresenter) { void openPresenterView(); return; }
+    const monitors = await availableMonitors().catch(() => []);
+    if (monitors.length > 1) void openPresenterView();
   };
 
   const endPresent = () => {
@@ -1557,7 +1565,7 @@ export default function App() {
               <RibbonGroup label="开始放映">
                 <RibbonAction variant="large" icon="play" label="从头放映" hint="F5" onClick={() => startPresent(0)} />
                 <RibbonAction variant="large" icon="screen" label="从当前页" hint="Shift+F5" onClick={() => startPresent(index)} />
-                <RibbonAction variant="large" icon="speaker" label="讲者视图" onClick={() => startPresent(index)} />
+                <RibbonAction variant="large" icon="speaker" label="讲者视图" onClick={() => startPresent(index, false, true)} />
               </RibbonGroup>
               <RibbonGroup label="排练与计时">
                 <RibbonAction variant="large" icon="clock" label="排练计时" hint="放映一遍，自动记录每页停留时间" onClick={() => startPresent(0, true)} />
