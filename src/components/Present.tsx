@@ -74,6 +74,7 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
   const [cursorHidden, setCursorHidden] = useState(false);
   const [barColor, setBarColor] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const backdropRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const [canvasBox, setCanvasBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
   const [fitMode, setFitMode] = useState<"cover" | "contain" | "stretch">(() =>
@@ -290,7 +291,22 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
       showSlideNumber: deck.showSlideNumber,
       footer: deck.footer,
     });
-    // 适应模式：拿这一页四边几像素的平均色去填外面的留白，投影上不会出现一条突兀的边
+    // 适应模式：把这一页放大模糊后铺满整屏当背景，投影出来没有黑边，也没有接缝
+    const backdrop = backdropRef.current;
+    if (backdrop && fitMode === "contain") {
+      const bw = 240;
+      const bh = 135;
+      if (backdrop.width !== bw || backdrop.height !== bh) { backdrop.width = bw; backdrop.height = bh; }
+      const bctx = backdrop.getContext("2d");
+      if (bctx) {
+        bctx.clearRect(0, 0, bw, bh);
+        const scale = Math.max(bw / canvas.width, bh / canvas.height);
+        const dw = canvas.width * scale;
+        const dh = canvas.height * scale;
+        bctx.drawImage(canvas, (bw - dw) / 2, (bh - dh) / 2, dw, dh);
+      }
+    }
+    // 兜底：页边平均色（模糊背景不可用时也不会露出突兀的底色）
     if (fitMode === "contain" && !slide.backgroundGradient && !slide.backgroundImage) {
       const w = canvas.width;
       const h = canvas.height;
@@ -434,6 +450,9 @@ export function Present({ deck, start, presenterLabel, rehearse = false, onClose
         if (laser) setDot(null);
       }}
     >
+      {fitMode === "contain" && !gradient && !slide.backgroundImage ? (
+        <canvas className="present-backdrop" ref={backdropRef} aria-hidden="true" />
+      ) : null}
       <div className="present-frame" ref={wrapRef}>
         <canvas
           key={`${slide.id}-${index}`}
